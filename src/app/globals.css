@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  body {
+    @apply bg-white text-zinc-950 font-sans antialiased selection:bg-emerald-900 selection:text-white;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.025em;
+  }
+}
+
+@keyframes christmasSnowfall {
+  0% {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(18px, 50vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(-14px, 104vh, 0) rotate(360deg);
+  }
+}
+
+.christmas-flake {
+  animation-name: christmasSnowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-flake {
+    display: none;
+  }
+}

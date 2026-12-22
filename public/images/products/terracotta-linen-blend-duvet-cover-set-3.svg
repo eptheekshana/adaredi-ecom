@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    
+      <pattern id="pat-terracotta-linen-blend-duvet-cover-set-3" width="24" height="24" patternUnits="userSpaceOnUse">
+        <rect width="24" height="24" fill="#D68C72" />
+        <line x1="0" y1="8" x2="24" y2="8" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1"/>
+        <line x1="12" y1="0" x2="12" y2="24" stroke="#8F4A33" stroke-opacity="0.14" stroke-width="1"/>
+      </pattern>
+    <linearGradient id="drape-terracotta-linen-blend-duvet-cover-set" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.35" />
+      <stop offset="35%" stop-color="#1F1D1A" stop-opacity="0.05" />
+      <stop offset="70%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#1F1D1A" stop-opacity="0.09" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#pat-terracotta-linen-blend-duvet-cover-set-3)" transform="scale(1.5)" />
+  <rect width="800" height="800" fill="url(#drape-terracotta-linen-blend-duvet-cover-set)" />
+  <!-- Stitched Hem Detail Corner -->
+  <line x1="0" y1="670" x2="800" y2="670" stroke="#8F4A33" stroke-opacity="0.4" stroke-dasharray="8 6" stroke-width="2" />
+  <rect x="48" y="56" width="215" height="66" rx="14" fill="#FAF8F5" fill-opacity="0.93" />
+  <text x="70" y="85" font-family="sans-serif" font-size="11" fill="#6B655D" letter-spacing="1.8">FABRIC CLOSE-UP</text>
+  <text x="70" y="107" font-family="Georgia, serif" font-size="17" fill="#1F1D1A">100% Fully Cotton Set</text>
+</svg>

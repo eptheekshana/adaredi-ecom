@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900">
+  <defs>
+    
+      <pattern id="hero-ginkgo" width="80" height="80" patternUnits="userSpaceOnUse">
+        <rect width="80" height="80" fill="#FAF7F0" />
+        <line x1="20" y1="0" x2="20" y2="80" stroke="#5F7161" stroke-opacity="0.14" stroke-width="1.5"/>
+        <line x1="60" y1="0" x2="60" y2="80" stroke="#5F7161" stroke-opacity="0.14" stroke-width="1.5"/>
+        <path d="M26 46 C18 32, 30 18, 40 26 C48 18, 60 32, 50 46 Z" fill="#5F7161" fill-opacity="0.28"/>
+        <path d="M38 46 L38 58" stroke="#5F7161" stroke-width="1.6" stroke-opacity="0.45"/>
+        <circle cx="62" cy="22" r="5" fill="#C89D54" fill-opacity="0.35"/>
+      </pattern>
+    <linearGradient id="hero-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F6F1E8" />
+      <stop offset="100%" stop-color="#E7DEC9" />
+    </linearGradient>
+    <filter id="hero-shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="22" stdDeviation="24" flood-color="#1F1D1A" flood-opacity="0.14" />
+    </filter>
+  </defs>
+  <rect width="1200" height="900" fill="url(#hero-bg)" />
+  <!-- Architectural Arch Window Light -->
+  <path d="M740 120 A180 180 0 0 1 1100 120 L1100 660 L740 660 Z" fill="#FAF8F5" fill-opacity="0.65" />
+  <polygon points="740,140 1100,200 720,900 220,900" fill="#FFFFFF" fill-opacity="0.25" />
+  <!-- Sculpted Oak Bed Frame -->
+  <rect x="150" y="250" width="840" height="230" rx="28" fill="#C9B090" />
+  <rect x="170" y="270" width="800" height="190" rx="20" fill="#D9C4A8" />
+  <!-- Layered Pillows -->
+  <g filter="url(#hero-shadow)">
+    <rect x="220" y="345" width="330" height="155" rx="36" fill="#E6EFE7" />
+    <rect x="590" y="345" width="330" height="155" rx="36" fill="#E6EFE7" />
+    <rect x="255" y="380" width="305" height="145" rx="34" fill="url(#hero-ginkgo)" stroke="#5F7161" stroke-opacity="0.22" />
+    <rect x="580" y="380" width="305" height="145" rx="34" fill="url(#hero-ginkgo)" stroke="#5F7161" stroke-opacity="0.22" />
+    <!-- Accent Terracotta Lumbar Cushion -->
+    <rect x="455" y="425" width="230" height="105" rx="28" fill="#B56B4F" />
+  </g>
+  <!-- Main Plush Mattress & Draped Duvet -->
+  <g filter="url(#hero-shadow)">
+    <rect x="130" y="495" width="880" height="310" rx="44" fill="url(#hero-ginkgo)" />
+    <path d="M130 540 Q570 566 1010 540 L1010 495 Q570 478 130 495 Z" fill="#FAF8F5" />
+    <path d="M130 690 L1010 690 L1010 761 A44 44 0 0 1 966 805 L174 805 A44 44 0 0 1 130 761 Z" fill="#5F7161" />
+  </g>
+  <!-- Ceramic Vase & Botanical Stem on Side Table -->
+  <rect x="1035" y="610" width="120" height="195" rx="14" fill="#C4A987" />
+  <ellipse cx="1095" cy="570" rx="28" ry="44" fill="#FAF8F5" />
+  <path d="M1095 530 Q1080 470 1050 445 M1095 530 Q1112 465 1138 440" stroke="#5F7161" stroke-width="3" fill="none" />
+  <circle cx="1050" cy="445" r="12" fill="#5F7161" fill-opacity="0.7" />
+  <circle cx="1138" cy="440" r="14" fill="#C89D54" fill-opacity="0.75" />
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+  <defs>
+    
+      <pattern id="col-twill-cotton" width="20" height="20" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+        <rect width="20" height="20" fill="#FAF8F5" />
+        <line x1="0" y1="0" x2="0" y2="20" stroke="#5F7161" stroke-opacity="0.16" stroke-width="3"/>
+        <line x1="10" y1="0" x2="10" y2="20" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+      </pattern>
+  </defs>
+  <rect width="900" height="620" fill="#EFECE5" />
+  <circle cx="710" cy="310" r="250" fill="url(#col-twill-cotton)" stroke="#5F7161" stroke-opacity="0.22" stroke-width="2" />
+  <circle cx="570" cy="410" r="145" fill="#5F7161" fill-opacity="0.18" />
+  <rect x="70" y="110" width="430" height="400" rx="28" fill="#FAF8F5" fill-opacity="0.88" />
+  <text x="115" y="210" font-family="sans-serif" font-size="13" fill="#5F7161" letter-spacing="2.5">ADAREDI COLLECTION</text>
+  <text x="115" y="275" font-family="Georgia, serif" font-size="42" fill="#1F1D1A">Twill Cotton Collection</text>
+  <text x="115" y="325" font-family="sans-serif" font-size="17" fill="#6B655D">Special discount price list • From Rs. 1,300</text>
+  <line x1="115" y1="375" x2="245" y2="375" stroke="#5F7161" stroke-width="2.5" />
+</svg>

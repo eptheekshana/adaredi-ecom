@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" width="900" height="620">
+  <defs>
+    
+      <pattern id="col-fully-cotton" width="80" height="80" patternUnits="userSpaceOnUse">
+        <rect width="80" height="80" fill="#FAF8F5" />
+        <line x1="20" y1="0" x2="20" y2="80" stroke="#4F6352" stroke-opacity="0.14" stroke-width="1.5"/>
+        <line x1="60" y1="0" x2="60" y2="80" stroke="#4F6352" stroke-opacity="0.14" stroke-width="1.5"/>
+        <path d="M26 46 C18 32, 30 18, 40 26 C48 18, 60 32, 50 46 Z" fill="#4F6352" fill-opacity="0.28"/>
+        <path d="M38 46 L38 58" stroke="#4F6352" stroke-width="1.6" stroke-opacity="0.45"/>
+        <circle cx="62" cy="22" r="5" fill="#C89D54" fill-opacity="0.35"/>
+      </pattern>
+  </defs>
+  <rect width="900" height="620" fill="#EEF2EC" />
+  <circle cx="710" cy="310" r="250" fill="url(#col-fully-cotton)" stroke="#4F6352" stroke-opacity="0.22" stroke-width="2" />
+  <circle cx="570" cy="410" r="145" fill="#4F6352" fill-opacity="0.18" />
+  <rect x="70" y="110" width="430" height="400" rx="28" fill="#FAF8F5" fill-opacity="0.88" />
+  <text x="115" y="210" font-family="sans-serif" font-size="13" fill="#4F6352" letter-spacing="2.5">ADAREDI COLLECTION</text>
+  <text x="115" y="275" font-family="Georgia, serif" font-size="42" fill="#1F1D1A">100% Fully Cotton</text>
+  <text x="115" y="325" font-family="sans-serif" font-size="17" fill="#6B655D">100-inch extra-length pure cotton sets • Flat & Fitted</text>
+  <line x1="115" y1="375" x2="245" y2="375" stroke="#4F6352" stroke-width="2.5" />
+</svg>

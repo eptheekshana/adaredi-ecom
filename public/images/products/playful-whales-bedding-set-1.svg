@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    
+      <pattern id="pat-playful-whales-bedding-set-1" width="96" height="72" patternUnits="userSpaceOnUse">
+        <rect width="96" height="72" fill="#F7FAFD" />
+        <path d="M24 42 C24 28, 48 26, 56 36 C62 38, 68 34, 72 30 C71 38, 66 44, 58 44 Z" fill="#365B7D" fill-opacity="0.32"/>
+        <path d="M38 25 Q36 19 32 19 M38 25 Q40 19 44 19" fill="none" stroke="#7BA7CC" stroke-width="1.6" stroke-opacity="0.6"/>
+      </pattern>
+    <linearGradient id="wall-playful-whales-bedding-set" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EAF0F6" />
+      <stop offset="100%" stop-color="#EAE3D7" />
+    </linearGradient>
+    <linearGradient id="shade-playful-whales-bedding-set" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#1F1D1A" stop-opacity="0.08" />
+    </linearGradient>
+    <filter id="shadow-playful-whales-bedding-set" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#1F1D1A" flood-opacity="0.12" />
+    </filter>
+  </defs>
+  <rect width="800" height="800" fill="url(#wall-playful-whales-bedding-set)" />
+  <!-- Warm sunlight beam -->
+  <polygon points="0,0 420,0 640,800 0,800" fill="#FFFFFF" fill-opacity="0.26" />
+  <!-- Minimalist Oak Headboard -->
+  <rect x="115" y="185" width="570" height="175" rx="22" fill="#C9B193" />
+  <rect x="128" y="198" width="544" height="150" rx="16" fill="#D7C2A6" />
+  <!-- Pillows Back Row -->
+  <g filter="url(#shadow-playful-whales-bedding-set)">
+    <rect x="165" y="255" width="215" height="120" rx="28" fill="#D2E0EE" />
+    <rect x="420" y="255" width="215" height="120" rx="28" fill="#D2E0EE" />
+    <!-- Front Patterned Pillows -->
+    <rect x="185" y="282" width="205" height="112" rx="26" fill="url(#pat-playful-whales-bedding-set-1)" stroke="#365B7D" stroke-opacity="0.22" stroke-width="1.5" />
+    <rect x="410" y="282" width="205" height="112" rx="26" fill="url(#pat-playful-whales-bedding-set-1)" stroke="#365B7D" stroke-opacity="0.22" stroke-width="1.5" />
+  </g>
+  <!-- Bed Base & Draped Duvet / Sheet -->
+  <g filter="url(#shadow-playful-whales-bedding-set)">
+    <rect x="105" y="368" width="590" height="310" rx="34" fill="url(#pat-playful-whales-bedding-set-1)" />
+    <rect x="105" y="368" width="590" height="310" rx="34" fill="url(#shade-playful-whales-bedding-set)" />
+    <!-- Top Folded Turn-down Collar -->
+    <path d="M105 402 Q400 422 695 402 L695 368 Q400 356 105 368 Z" fill="#D2E0EE" />
+    <line x1="120" y1="405" x2="680" y2="405" stroke="#365B7D" stroke-opacity="0.25" stroke-dasharray="5 5" stroke-width="1.5" />
+    <!-- Accent Throw Blanket at Foot -->
+    <path d="M105 565 L695 565 L695 644 A34 34 0 0 1 661 678 L139 678 A34 34 0 0 1 105 644 Z" fill="#365B7D" fill-opacity="0.82" />
+  </g>
+  <!-- Wooden Bed Legs -->
+  <rect x="145" y="676" width="22" height="44" rx="6" fill="#9D8161" />
+  <rect x="633" y="676" width="22" height="44" rx="6" fill="#9D8161" />
+  <!-- Subtle Editorial Label -->
+  <rect x="44" y="44" width="190" height="34" rx="17" fill="#FAF8F5" fill-opacity="0.88" />
+  <text x="139" y="66" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#1F1D1A" letter-spacing="1.5">ADAREDI STUDIO</text>
+</svg>
