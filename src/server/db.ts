@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Pool, type PoolClient } from "pg";
+import mysql, { type Pool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
 import { createSeedData } from "@/server/seed";
 import type {
   BedSize,
@@ -24,9 +24,9 @@ import type {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __adarediPgPool: Pool | undefined;
+  var __adarediMysqlPool: Pool | undefined;
   // eslint-disable-next-line no-var
-  var __adarediPgInitPromise: Promise<void> | undefined;
+  var __adarediMysqlInitPromise: Promise<void> | undefined;
 }
 
 function getDatabaseUrl(): string | null {
@@ -35,210 +35,443 @@ function getDatabaseUrl(): string | null {
     return null;
   }
   const url = (process.env.DATABASE_URL || "").trim();
-  return url.length > 0 ? url : null;
+  return url.length > 0 && url.startsWith("mysql") ? url : null;
 }
 
-export function getDatabaseMode(): "supabase-postgres" | "local-json" {
-  return getDatabaseUrl() ? "supabase-postgres" : "local-json";
+export function getDatabaseMode(): "mysql" | "local-json" {
+  return getDatabaseUrl() ? "mysql" : "local-json";
 }
 
-function getPgPool(): Pool {
-  if (!globalThis.__adarediPgPool) {
-    const connectionString = getDatabaseUrl();
-    if (!connectionString) {
-      throw new Error("DATABASE_URL is not configured.");
+function getMysqlPool(): Pool {
+  if (!globalThis.__adarediMysqlPool) {
+    const uri = getDatabaseUrl();
+    if (!uri) {
+      throw new Error("MySQL DATABASE_URL is not configured.");
     }
     const isLocalHost =
-      connectionString.includes("localhost") ||
-      connectionString.includes("127.0.0.1");
+      uri.includes("localhost") || uri.includes("127.0.0.1");
 
-    globalThis.__adarediPgPool = new Pool({
-      connectionString,
-      ssl: isLocalHost ? false : { rejectUnauthorized: false },
-      max: 10,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 10_000,
+    globalThis.__adarediMysqlPool = mysql.createPool({
+      uri,
+      ...(isLocalHost
+        ? {}
+        : {
+            ssl: {
+              minVersion: "TLSv1.2",
+              rejectUnauthorized: true,
+            },
+          }),
+      waitForConnections: true,
+      connectionLimit: 10,
+      maxIdle: 2,
+      idleTimeout: 30_000,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10_000,
+      queueLimit: 0,
+      connectTimeout: 10_000,
     });
   }
-  return globalThis.__adarediPgPool;
+  return globalThis.__adarediMysqlPool;
 }
 
-async function queryRelationalStore(db: Pool | PoolClient): Promise<StoreData> {
+function toMysqlDateTime(iso?: string): string {
+  const d = iso ? new Date(iso) : new Date();
+  const safe = Number.isNaN(d.getTime()) ? new Date() : d;
+  return safe.toISOString().slice(0, 23).replace("T", " ");
+}
+
+function fromMysqlDateTime(val: unknown): string {
+  if (!val) return new Date().toISOString();
+  if (val instanceof Date) return val.toISOString();
+  const str = String(val);
+  // MySQL DATETIME strings without timezone are stored in UTC
+  const normalized = str.includes("T") ? str : `${str.replace(" ", "T")}Z`;
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
+function parseJsonArray(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map(String);
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+async function createMysqlTables(pool: Pool): Promise<void> {
+  // All tables are prefixed with `adaredi_` so existing tables in shared databases
+  // (e.g., Encrypz Users/Folders/EncryptedFiles) are never touched.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_collections (
+      id VARCHAR(100) PRIMARY KEY,
+      slug VARCHAR(150) NOT NULL UNIQUE,
+      name VARCHAR(255) NOT NULL,
+      subtitle VARCHAR(500) NOT NULL DEFAULT '',
+      description TEXT NOT NULL,
+      image VARCHAR(500) NOT NULL DEFAULT '',
+      accent_color VARCHAR(32) NOT NULL DEFAULT '#5F7161',
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_products (
+      id VARCHAR(100) PRIMARY KEY,
+      slug VARCHAR(200) NOT NULL UNIQUE,
+      name VARCHAR(300) NOT NULL,
+      subtitle VARCHAR(500) NOT NULL DEFAULT '',
+      description TEXT NOT NULL,
+      collection_slug VARCHAR(150) NOT NULL,
+      fabric_tier VARCHAR(32) NOT NULL,
+      is_accessory TINYINT(1) NOT NULL DEFAULT 0,
+      fabric VARCHAR(120) NOT NULL DEFAULT 'Twill Cotton',
+      thread_count INT NOT NULL DEFAULT 260,
+      weave VARCHAR(120) NOT NULL DEFAULT '',
+      color_name VARCHAR(150) NOT NULL DEFAULT '',
+      color_hex VARCHAR(32) NOT NULL DEFAULT '#5F7161',
+      images JSON NOT NULL,
+      whats_included JSON NOT NULL,
+      care_instructions JSON NOT NULL,
+      badges JSON NOT NULL,
+      featured TINYINT(1) NOT NULL DEFAULT 0,
+      bestseller TINYINT(1) NOT NULL DEFAULT 0,
+      rating DECIMAL(3,2) NOT NULL DEFAULT 5.00,
+      review_count INT NOT NULL DEFAULT 0,
+      sort_order INT NOT NULL DEFAULT 0,
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      INDEX idx_adaredi_products_col (collection_slug),
+      INDEX idx_adaredi_products_tier (fabric_tier),
+      CONSTRAINT fk_adaredi_products_collection
+        FOREIGN KEY (collection_slug) REFERENCES adaredi_collections(slug)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_product_variants (
+      id VARCHAR(150) PRIMARY KEY,
+      product_id VARCHAR(100) NOT NULL,
+      size VARCHAR(50) NOT NULL,
+      sheet_style VARCHAR(50) NOT NULL DEFAULT 'Flat Set',
+      bed_size VARCHAR(100) NULL,
+      sheet_size VARCHAR(100) NULL,
+      sku VARCHAR(120) NOT NULL UNIQUE,
+      dimensions VARCHAR(300) NOT NULL DEFAULT '',
+      price INT NOT NULL,
+      compare_at_price INT NULL,
+      stock INT NOT NULL DEFAULT 0,
+      sort_order INT NOT NULL DEFAULT 0,
+      INDEX idx_adaredi_variants_prod (product_id),
+      CONSTRAINT fk_adaredi_variants_product
+        FOREIGN KEY (product_id) REFERENCES adaredi_products(id)
+        ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_users (
+      id VARCHAR(100) PRIMARY KEY,
+      name VARCHAR(200) NOT NULL,
+      email VARCHAR(255) NOT NULL UNIQUE,
+      phone VARCHAR(60) NULL,
+      role VARCHAR(32) NOT NULL DEFAULT 'customer',
+      password_hash VARCHAR(255) NOT NULL,
+      password_salt VARCHAR(255) NOT NULL,
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_promo_codes (
+      code VARCHAR(80) PRIMARY KEY,
+      description VARCHAR(300) NOT NULL DEFAULT '',
+      discount_type VARCHAR(32) NOT NULL,
+      value INT NOT NULL DEFAULT 0,
+      min_subtotal INT NOT NULL DEFAULT 0,
+      active TINYINT(1) NOT NULL DEFAULT 1
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_orders (
+      id VARCHAR(100) PRIMARY KEY,
+      order_number VARCHAR(100) NOT NULL UNIQUE,
+      user_id VARCHAR(100) NULL,
+      customer_name VARCHAR(200) NOT NULL,
+      customer_email VARCHAR(255) NOT NULL,
+      customer_phone VARCHAR(60) NOT NULL,
+      address_line1 VARCHAR(300) NOT NULL,
+      address_line2 VARCHAR(300) NULL,
+      city VARCHAR(120) NOT NULL,
+      district VARCHAR(120) NOT NULL,
+      postal_code VARCHAR(40) NULL,
+      notes TEXT NULL,
+      payment_method VARCHAR(40) NOT NULL,
+      payment_reference VARCHAR(200) NULL,
+      promo_code VARCHAR(80) NULL,
+      subtotal INT NOT NULL DEFAULT 0,
+      discount_amount INT NOT NULL DEFAULT 0,
+      shipping_fee INT NOT NULL DEFAULT 0,
+      total INT NOT NULL DEFAULT 0,
+      status VARCHAR(40) NOT NULL DEFAULT 'pending',
+      tracking_note TEXT NULL,
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      INDEX idx_adaredi_orders_user (user_id),
+      INDEX idx_adaredi_orders_email (customer_email),
+      INDEX idx_adaredi_orders_created (created_at),
+      CONSTRAINT fk_adaredi_orders_user
+        FOREIGN KEY (user_id) REFERENCES adaredi_users(id)
+        ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_order_items (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      order_id VARCHAR(100) NOT NULL,
+      product_id VARCHAR(100) NOT NULL,
+      product_slug VARCHAR(200) NOT NULL,
+      product_name VARCHAR(300) NOT NULL,
+      image VARCHAR(500) NOT NULL DEFAULT '',
+      variant_id VARCHAR(150) NOT NULL,
+      size VARCHAR(50) NOT NULL,
+      sheet_style VARCHAR(50) NULL,
+      sku VARCHAR(120) NOT NULL,
+      unit_price INT NOT NULL,
+      quantity INT NOT NULL,
+      line_total INT NOT NULL,
+      INDEX idx_adaredi_order_items_order (order_id),
+      CONSTRAINT fk_adaredi_order_items_order
+        FOREIGN KEY (order_id) REFERENCES adaredi_orders(id)
+        ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_reviews (
+      id VARCHAR(100) PRIMARY KEY,
+      product_id VARCHAR(100) NOT NULL,
+      product_slug VARCHAR(200) NOT NULL,
+      author_name VARCHAR(200) NOT NULL,
+      location VARCHAR(150) NOT NULL DEFAULT '',
+      rating INT NOT NULL,
+      title VARCHAR(300) NOT NULL,
+      comment TEXT NOT NULL,
+      verified_purchase TINYINT(1) NOT NULL DEFAULT 0,
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      INDEX idx_adaredi_reviews_prod (product_id),
+      CONSTRAINT fk_adaredi_reviews_product
+        FOREIGN KEY (product_id) REFERENCES adaredi_products(id)
+        ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_contact_inquiries (
+      id VARCHAR(100) PRIMARY KEY,
+      name VARCHAR(200) NOT NULL,
+      email VARCHAR(255) NOT NULL,
+      phone VARCHAR(60) NOT NULL DEFAULT '',
+      subject VARCHAR(300) NOT NULL,
+      message TEXT NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'new',
+      created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_newsletter_subscribers (
+      email VARCHAR(255) PRIMARY KEY,
+      subscribed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
+}
+
+async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreData> {
   const [
-    colRes,
-    prodRes,
-    varRes,
-    userRes,
-    promoRes,
-    orderRes,
-    orderItemRes,
-    revRes,
-    inqRes,
-    subRes,
+    [colRows],
+    [prodRows],
+    [varRows],
+    [userRows],
+    [promoRows],
+    [orderRows],
+    [orderItemRows],
+    [revRows],
+    [inqRows],
+    [subRows],
   ] = await Promise.all([
-    db.query("SELECT * FROM public.collections ORDER BY sort_order ASC, id ASC"),
-    db.query("SELECT * FROM public.products ORDER BY sort_order ASC, created_at DESC"),
-    db.query("SELECT * FROM public.product_variants ORDER BY product_id ASC, sort_order ASC, id ASC"),
-    db.query("SELECT * FROM public.users ORDER BY created_at ASC"),
-    db.query("SELECT * FROM public.promo_codes ORDER BY code ASC"),
-    db.query("SELECT * FROM public.orders ORDER BY created_at DESC"),
-    db.query("SELECT * FROM public.order_items ORDER BY id ASC"),
-    db.query("SELECT * FROM public.reviews ORDER BY created_at DESC"),
-    db.query("SELECT * FROM public.contact_inquiries ORDER BY created_at DESC"),
-    db.query("SELECT * FROM public.newsletter_subscribers ORDER BY subscribed_at DESC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_collections ORDER BY sort_order ASC, id ASC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_products ORDER BY sort_order ASC, created_at DESC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_product_variants ORDER BY product_id ASC, sort_order ASC, id ASC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_users ORDER BY created_at ASC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_promo_codes ORDER BY code ASC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_orders ORDER BY created_at DESC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_order_items ORDER BY id ASC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_reviews ORDER BY created_at DESC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_contact_inquiries ORDER BY created_at DESC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_newsletter_subscribers ORDER BY subscribed_at DESC"),
   ]);
 
   const variantsByProduct = new Map<string, ProductVariant[]>();
-  for (const row of varRes.rows) {
-    const list = variantsByProduct.get(row.product_id) ?? [];
+  for (const row of varRows) {
+    const pid = String(row.product_id);
+    const list = variantsByProduct.get(pid) ?? [];
     list.push({
-      id: row.id,
-      size: row.size as BedSize,
-      sheetStyle: row.sheet_style as SheetStyle,
-      ...(row.bed_size ? { bedSize: row.bed_size } : {}),
-      ...(row.sheet_size ? { sheetSize: row.sheet_size } : {}),
-      sku: row.sku,
-      dimensions: row.dimensions,
+      id: String(row.id),
+      size: String(row.size) as BedSize,
+      sheetStyle: String(row.sheet_style) as SheetStyle,
+      ...(row.bed_size ? { bedSize: String(row.bed_size) } : {}),
+      ...(row.sheet_size ? { sheetSize: String(row.sheet_size) } : {}),
+      sku: String(row.sku),
+      dimensions: String(row.dimensions),
       price: Number(row.price),
       ...(row.compare_at_price !== null && row.compare_at_price !== undefined
         ? { compareAtPrice: Number(row.compare_at_price) }
         : {}),
       stock: Number(row.stock),
     });
-    variantsByProduct.set(row.product_id, list);
+    variantsByProduct.set(pid, list);
   }
 
   const itemsByOrder = new Map<string, OrderItem[]>();
-  for (const row of orderItemRes.rows) {
-    const list = itemsByOrder.get(row.order_id) ?? [];
+  for (const row of orderItemRows) {
+    const oid = String(row.order_id);
+    const list = itemsByOrder.get(oid) ?? [];
     list.push({
-      productId: row.product_id,
-      productSlug: row.product_slug,
-      productName: row.product_name,
-      image: row.image,
-      variantId: row.variant_id,
-      size: row.size as BedSize,
-      ...(row.sheet_style ? { sheetStyle: row.sheet_style as SheetStyle } : {}),
-      sku: row.sku,
+      productId: String(row.product_id),
+      productSlug: String(row.product_slug),
+      productName: String(row.product_name),
+      image: String(row.image),
+      variantId: String(row.variant_id),
+      size: String(row.size) as BedSize,
+      ...(row.sheet_style ? { sheetStyle: String(row.sheet_style) as SheetStyle } : {}),
+      sku: String(row.sku),
       unitPrice: Number(row.unit_price),
       quantity: Number(row.quantity),
       lineTotal: Number(row.line_total),
     });
-    itemsByOrder.set(row.order_id, list);
+    itemsByOrder.set(oid, list);
   }
 
-  const collections: Collection[] = colRes.rows.map((r) => ({
-    id: r.id,
-    slug: r.slug,
-    name: r.name,
-    subtitle: r.subtitle,
-    description: r.description,
-    image: r.image,
-    accentColor: r.accent_color,
+  const collections: Collection[] = colRows.map((r) => ({
+    id: String(r.id),
+    slug: String(r.slug),
+    name: String(r.name),
+    subtitle: String(r.subtitle),
+    description: String(r.description),
+    image: String(r.image),
+    accentColor: String(r.accent_color),
   }));
 
-  const products: Product[] = prodRes.rows.map((r) => ({
-    id: r.id,
-    slug: r.slug,
-    name: r.name,
-    subtitle: r.subtitle,
-    description: r.description,
-    collectionSlug: r.collection_slug,
-    fabricTier: r.fabric_tier as FabricTier,
-    ...(r.is_accessory ? { isAccessory: true } : {}),
-    fabric: r.fabric,
+  const products: Product[] = prodRows.map((r) => ({
+    id: String(r.id),
+    slug: String(r.slug),
+    name: String(r.name),
+    subtitle: String(r.subtitle),
+    description: String(r.description),
+    collectionSlug: String(r.collection_slug),
+    fabricTier: String(r.fabric_tier) as FabricTier,
+    ...(Number(r.is_accessory) === 1 ? { isAccessory: true } : {}),
+    fabric: String(r.fabric),
     threadCount: Number(r.thread_count),
-    weave: r.weave,
-    colorName: r.color_name,
-    colorHex: r.color_hex,
-    images: r.images ?? [],
-    variants: variantsByProduct.get(r.id) ?? [],
-    whatsIncluded: r.whats_included ?? [],
-    careInstructions: r.care_instructions ?? [],
-    badges: r.badges ?? [],
-    featured: Boolean(r.featured),
-    bestseller: Boolean(r.bestseller),
+    weave: String(r.weave),
+    colorName: String(r.color_name),
+    colorHex: String(r.color_hex),
+    images: parseJsonArray(r.images),
+    variants: variantsByProduct.get(String(r.id)) ?? [],
+    whatsIncluded: parseJsonArray(r.whats_included),
+    careInstructions: parseJsonArray(r.care_instructions),
+    badges: parseJsonArray(r.badges),
+    featured: Number(r.featured) === 1,
+    bestseller: Number(r.bestseller) === 1,
     rating: Number(r.rating),
     reviewCount: Number(r.review_count),
-    createdAt: new Date(r.created_at).toISOString(),
+    createdAt: fromMysqlDateTime(r.created_at),
   }));
 
-  const users: User[] = userRes.rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    email: r.email,
-    ...(r.phone ? { phone: r.phone } : {}),
-    role: r.role as UserRole,
-    passwordHash: r.password_hash,
-    passwordSalt: r.password_salt,
-    createdAt: new Date(r.created_at).toISOString(),
+  const users: User[] = userRows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    email: String(r.email),
+    ...(r.phone ? { phone: String(r.phone) } : {}),
+    role: String(r.role) as UserRole,
+    passwordHash: String(r.password_hash),
+    passwordSalt: String(r.password_salt),
+    createdAt: fromMysqlDateTime(r.created_at),
   }));
 
-  const promoCodes: PromoCode[] = promoRes.rows.map((r) => ({
-    code: r.code,
-    description: r.description,
-    discountType: r.discount_type as PromoCode["discountType"],
+  const promoCodes: PromoCode[] = promoRows.map((r) => ({
+    code: String(r.code),
+    description: String(r.description),
+    discountType: String(r.discount_type) as PromoCode["discountType"],
     value: Number(r.value),
     minSubtotal: Number(r.min_subtotal),
-    active: Boolean(r.active),
+    active: Number(r.active) === 1,
   }));
 
-  const orders: Order[] = orderRes.rows.map((r) => ({
-    id: r.id,
-    orderNumber: r.order_number,
-    ...(r.user_id ? { userId: r.user_id } : {}),
-    items: itemsByOrder.get(r.id) ?? [],
+  const orders: Order[] = orderRows.map((r) => ({
+    id: String(r.id),
+    orderNumber: String(r.order_number),
+    ...(r.user_id ? { userId: String(r.user_id) } : {}),
+    items: itemsByOrder.get(String(r.id)) ?? [],
     shippingAddress: {
-      fullName: r.customer_name,
-      email: r.customer_email,
-      phone: r.customer_phone,
-      addressLine1: r.address_line1,
-      ...(r.address_line2 ? { addressLine2: r.address_line2 } : {}),
-      city: r.city,
-      district: r.district,
-      ...(r.postal_code ? { postalCode: r.postal_code } : {}),
-      ...(r.notes ? { notes: r.notes } : {}),
+      fullName: String(r.customer_name),
+      email: String(r.customer_email),
+      phone: String(r.customer_phone),
+      addressLine1: String(r.address_line1),
+      ...(r.address_line2 ? { addressLine2: String(r.address_line2) } : {}),
+      city: String(r.city),
+      district: String(r.district),
+      ...(r.postal_code ? { postalCode: String(r.postal_code) } : {}),
+      ...(r.notes ? { notes: String(r.notes) } : {}),
     },
-    paymentMethod: r.payment_method as PaymentMethod,
-    ...(r.payment_reference ? { paymentReference: r.payment_reference } : {}),
-    ...(r.promo_code ? { promoCode: r.promo_code } : {}),
+    paymentMethod: String(r.payment_method) as PaymentMethod,
+    ...(r.payment_reference ? { paymentReference: String(r.payment_reference) } : {}),
+    ...(r.promo_code ? { promoCode: String(r.promo_code) } : {}),
     subtotal: Number(r.subtotal),
     discountAmount: Number(r.discount_amount),
     shippingFee: Number(r.shipping_fee),
     total: Number(r.total),
-    status: r.status as OrderStatus,
-    ...(r.tracking_note ? { trackingNote: r.tracking_note } : {}),
-    createdAt: new Date(r.created_at).toISOString(),
-    updatedAt: new Date(r.updated_at).toISOString(),
+    status: String(r.status) as OrderStatus,
+    ...(r.tracking_note ? { trackingNote: String(r.tracking_note) } : {}),
+    createdAt: fromMysqlDateTime(r.created_at),
+    updatedAt: fromMysqlDateTime(r.updated_at),
   }));
 
-  const reviews: Review[] = revRes.rows.map((r) => ({
-    id: r.id,
-    productId: r.product_id,
-    productSlug: r.product_slug,
-    authorName: r.author_name,
-    location: r.location,
+  const reviews: Review[] = revRows.map((r) => ({
+    id: String(r.id),
+    productId: String(r.product_id),
+    productSlug: String(r.product_slug),
+    authorName: String(r.author_name),
+    location: String(r.location),
     rating: Number(r.rating),
-    title: r.title,
-    comment: r.comment,
-    verifiedPurchase: Boolean(r.verified_purchase),
-    createdAt: new Date(r.created_at).toISOString(),
+    title: String(r.title),
+    comment: String(r.comment),
+    verifiedPurchase: Number(r.verified_purchase) === 1,
+    createdAt: fromMysqlDateTime(r.created_at),
   }));
 
-  const inquiries: ContactInquiry[] = inqRes.rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    email: r.email,
-    phone: r.phone,
-    subject: r.subject,
-    message: r.message,
-    status: r.status as "new" | "read",
-    createdAt: new Date(r.created_at).toISOString(),
+  const inquiries: ContactInquiry[] = inqRows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    email: String(r.email),
+    phone: String(r.phone),
+    subject: String(r.subject),
+    message: String(r.message),
+    status: String(r.status) as "new" | "read",
+    createdAt: fromMysqlDateTime(r.created_at),
   }));
 
-  const subscribers: NewsletterSubscriber[] = subRes.rows.map((r) => ({
-    email: r.email,
-    subscribedAt: new Date(r.subscribed_at).toISOString(),
+  const subscribers: NewsletterSubscriber[] = subRows.map((r) => ({
+    email: String(r.email),
+    subscribedAt: fromMysqlDateTime(r.subscribed_at),
   }));
 
   return {
@@ -253,40 +486,44 @@ async function queryRelationalStore(db: Pool | PoolClient): Promise<StoreData> {
   };
 }
 
-async function writeRelationalStore(client: PoolClient, data: StoreData): Promise<void> {
-  // Collections (upsert + prune removed)
+async function writeRelationalStore(
+  conn: PoolConnection,
+  data: StoreData
+): Promise<void> {
+  // 1. Collections
   for (let i = 0; i < data.collections.length; i++) {
     const c = data.collections[i];
-    await client.query(
-      `INSERT INTO public.collections (id, slug, name, subtitle, description, image, accent_color, sort_order)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (id) DO UPDATE SET
-         slug=EXCLUDED.slug, name=EXCLUDED.name, subtitle=EXCLUDED.subtitle,
-         description=EXCLUDED.description, image=EXCLUDED.image,
-         accent_color=EXCLUDED.accent_color, sort_order=EXCLUDED.sort_order`,
+    await conn.query(
+      `INSERT INTO adaredi_collections
+         (id, slug, name, subtitle, description, image, accent_color, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         slug = VALUES(slug), name = VALUES(name), subtitle = VALUES(subtitle),
+         description = VALUES(description), image = VALUES(image),
+         accent_color = VALUES(accent_color), sort_order = VALUES(sort_order)`,
       [c.id, c.slug, c.name, c.subtitle, c.description, c.image, c.accentColor, i]
     );
   }
 
-  // Products & variants (upsert + prune deleted)
+  // 2. Products & variants
   const productIds = data.products.map((p) => p.id);
   for (let i = 0; i < data.products.length; i++) {
     const p = data.products[i];
-    await client.query(
-      `INSERT INTO public.products (
+    await conn.query(
+      `INSERT INTO adaredi_products (
          id, slug, name, subtitle, description, collection_slug, fabric_tier, is_accessory,
          fabric, thread_count, weave, color_name, color_hex, images, whats_included,
          care_instructions, badges, featured, bestseller, rating, review_count, sort_order, created_at
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
-       ON CONFLICT (id) DO UPDATE SET
-         slug=EXCLUDED.slug, name=EXCLUDED.name, subtitle=EXCLUDED.subtitle,
-         description=EXCLUDED.description, collection_slug=EXCLUDED.collection_slug,
-         fabric_tier=EXCLUDED.fabric_tier, is_accessory=EXCLUDED.is_accessory,
-         fabric=EXCLUDED.fabric, thread_count=EXCLUDED.thread_count, weave=EXCLUDED.weave,
-         color_name=EXCLUDED.color_name, color_hex=EXCLUDED.color_hex, images=EXCLUDED.images,
-         whats_included=EXCLUDED.whats_included, care_instructions=EXCLUDED.care_instructions,
-         badges=EXCLUDED.badges, featured=EXCLUDED.featured, bestseller=EXCLUDED.bestseller,
-         rating=EXCLUDED.rating, review_count=EXCLUDED.review_count, sort_order=EXCLUDED.sort_order`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         slug = VALUES(slug), name = VALUES(name), subtitle = VALUES(subtitle),
+         description = VALUES(description), collection_slug = VALUES(collection_slug),
+         fabric_tier = VALUES(fabric_tier), is_accessory = VALUES(is_accessory),
+         fabric = VALUES(fabric), thread_count = VALUES(thread_count), weave = VALUES(weave),
+         color_name = VALUES(color_name), color_hex = VALUES(color_hex), images = VALUES(images),
+         whats_included = VALUES(whats_included), care_instructions = VALUES(care_instructions),
+         badges = VALUES(badges), featured = VALUES(featured), bestseller = VALUES(bestseller),
+         rating = VALUES(rating), review_count = VALUES(review_count), sort_order = VALUES(sort_order)`,
       [
         p.id,
         p.slug,
@@ -295,39 +532,33 @@ async function writeRelationalStore(client: PoolClient, data: StoreData): Promis
         p.description,
         p.collectionSlug,
         p.fabricTier,
-        Boolean(p.isAccessory),
+        p.isAccessory ? 1 : 0,
         p.fabric,
         p.threadCount,
         p.weave,
         p.colorName,
         p.colorHex,
-        p.images,
-        p.whatsIncluded,
-        p.careInstructions,
-        p.badges,
-        p.featured,
-        p.bestseller,
+        JSON.stringify(p.images),
+        JSON.stringify(p.whatsIncluded),
+        JSON.stringify(p.careInstructions),
+        JSON.stringify(p.badges),
+        p.featured ? 1 : 0,
+        p.bestseller ? 1 : 0,
         p.rating,
         p.reviewCount,
         i,
-        p.createdAt,
+        toMysqlDateTime(p.createdAt),
       ]
     );
 
     const variantIds = p.variants.map((v) => v.id);
-    for (let j = 0; j < p.variants.length; j++) {
-      const v = p.variants[j];
-      await client.query(
-        `INSERT INTO public.product_variants (
-           id, product_id, size, sheet_style, bed_size, sheet_size, sku, dimensions,
-           price, compare_at_price, stock, sort_order
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-         ON CONFLICT (id) DO UPDATE SET
-           size=EXCLUDED.size, sheet_style=EXCLUDED.sheet_style, bed_size=EXCLUDED.bed_size,
-           sheet_size=EXCLUDED.sheet_size, sku=EXCLUDED.sku, dimensions=EXCLUDED.dimensions,
-           price=EXCLUDED.price, compare_at_price=EXCLUDED.compare_at_price,
-           stock=EXCLUDED.stock, sort_order=EXCLUDED.sort_order`,
-        [
+    if (p.variants.length > 0) {
+      const placeholders = p.variants
+        .map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .join(", ");
+      const values: unknown[] = [];
+      p.variants.forEach((v, j) => {
+        values.push(
           v.id,
           p.id,
           v.size,
@@ -339,77 +570,121 @@ async function writeRelationalStore(client: PoolClient, data: StoreData): Promis
           v.price,
           v.compareAtPrice ?? null,
           v.stock,
-          j,
-        ]
+          j
+        );
+      });
+      await conn.query(
+        `INSERT INTO adaredi_product_variants (
+           id, product_id, size, sheet_style, bed_size, sheet_size, sku, dimensions,
+           price, compare_at_price, stock, sort_order
+         ) VALUES ${placeholders}
+         ON DUPLICATE KEY UPDATE
+           size = VALUES(size), sheet_style = VALUES(sheet_style),
+           bed_size = VALUES(bed_size), sheet_size = VALUES(sheet_size),
+           sku = VALUES(sku), dimensions = VALUES(dimensions),
+           price = VALUES(price), compare_at_price = VALUES(compare_at_price),
+           stock = VALUES(stock), sort_order = VALUES(sort_order)`,
+        values
       );
     }
 
     if (variantIds.length > 0) {
-      await client.query(
-        "DELETE FROM public.product_variants WHERE product_id = $1 AND NOT (id = ANY($2::text[]))",
-        [p.id, variantIds]
+      const marks = variantIds.map(() => "?").join(", ");
+      await conn.query(
+        `DELETE FROM adaredi_product_variants WHERE product_id = ? AND id NOT IN (${marks})`,
+        [p.id, ...variantIds]
       );
     } else {
-      await client.query("DELETE FROM public.product_variants WHERE product_id = $1", [p.id]);
+      await conn.query(
+        "DELETE FROM adaredi_product_variants WHERE product_id = ?",
+        [p.id]
+      );
     }
   }
 
   if (productIds.length > 0) {
-    await client.query("DELETE FROM public.products WHERE NOT (id = ANY($1::text[]))", [productIds]);
-  }
-
-  // Users (upsert)
-  for (const u of data.users) {
-    await client.query(
-      `INSERT INTO public.users (id, name, email, phone, role, password_hash, password_salt, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (id) DO UPDATE SET
-         name=EXCLUDED.name, email=EXCLUDED.email, phone=EXCLUDED.phone,
-         role=EXCLUDED.role, password_hash=EXCLUDED.password_hash,
-         password_salt=EXCLUDED.password_salt`,
-      [u.id, u.name, u.email, u.phone ?? null, u.role, u.passwordHash, u.passwordSalt, u.createdAt]
+    const marks = productIds.map(() => "?").join(", ");
+    await conn.query(
+      `DELETE FROM adaredi_products WHERE id NOT IN (${marks})`,
+      productIds
     );
   }
 
-  // Promo codes
+  // 3. Users
+  for (const u of data.users) {
+    await conn.query(
+      `INSERT INTO adaredi_users
+         (id, name, email, phone, role, password_hash, password_salt, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         name = VALUES(name), email = VALUES(email), phone = VALUES(phone),
+         role = VALUES(role), password_hash = VALUES(password_hash),
+         password_salt = VALUES(password_salt)`,
+      [
+        u.id,
+        u.name,
+        u.email,
+        u.phone ?? null,
+        u.role,
+        u.passwordHash,
+        u.passwordSalt,
+        toMysqlDateTime(u.createdAt),
+      ]
+    );
+  }
+
+  // 4. Promo codes
   const promoCodes = data.promoCodes.map((pr) => pr.code);
   for (const pr of data.promoCodes) {
-    await client.query(
-      `INSERT INTO public.promo_codes (code, description, discount_type, value, min_subtotal, active)
-       VALUES ($1,$2,$3,$4,$5,$6)
-       ON CONFLICT (code) DO UPDATE SET
-         description=EXCLUDED.description, discount_type=EXCLUDED.discount_type,
-         value=EXCLUDED.value, min_subtotal=EXCLUDED.min_subtotal, active=EXCLUDED.active`,
-      [pr.code, pr.description, pr.discountType, pr.value, pr.minSubtotal, pr.active]
+    await conn.query(
+      `INSERT INTO adaredi_promo_codes
+         (code, description, discount_type, value, min_subtotal, active)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         description = VALUES(description), discount_type = VALUES(discount_type),
+         value = VALUES(value), min_subtotal = VALUES(min_subtotal),
+         active = VALUES(active)`,
+      [
+        pr.code,
+        pr.description,
+        pr.discountType,
+        pr.value,
+        pr.minSubtotal,
+        pr.active ? 1 : 0,
+      ]
     );
   }
   if (promoCodes.length > 0) {
-    await client.query("DELETE FROM public.promo_codes WHERE NOT (code = ANY($1::text[]))", [promoCodes]);
+    const marks = promoCodes.map(() => "?").join(", ");
+    await conn.query(
+      `DELETE FROM adaredi_promo_codes WHERE code NOT IN (${marks})`,
+      promoCodes
+    );
   } else {
-    await client.query("DELETE FROM public.promo_codes");
+    await conn.query("DELETE FROM adaredi_promo_codes");
   }
 
-  // Orders & order items
+  // 5. Orders & order items
   for (const o of data.orders) {
     const a = o.shippingAddress;
-    await client.query(
-      `INSERT INTO public.orders (
+    await conn.query(
+      `INSERT INTO adaredi_orders (
          id, order_number, user_id, customer_name, customer_email, customer_phone,
          address_line1, address_line2, city, district, postal_code, notes,
          payment_method, payment_reference, promo_code, subtotal, discount_amount,
          shipping_fee, total, status, tracking_note, created_at, updated_at
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
-       ON CONFLICT (id) DO UPDATE SET
-         user_id=EXCLUDED.user_id, customer_name=EXCLUDED.customer_name,
-         customer_email=EXCLUDED.customer_email, customer_phone=EXCLUDED.customer_phone,
-         address_line1=EXCLUDED.address_line1, address_line2=EXCLUDED.address_line2,
-         city=EXCLUDED.city, district=EXCLUDED.district, postal_code=EXCLUDED.postal_code,
-         notes=EXCLUDED.notes, payment_method=EXCLUDED.payment_method,
-         payment_reference=EXCLUDED.payment_reference, promo_code=EXCLUDED.promo_code,
-         subtotal=EXCLUDED.subtotal, discount_amount=EXCLUDED.discount_amount,
-         shipping_fee=EXCLUDED.shipping_fee, total=EXCLUDED.total,
-         status=EXCLUDED.status, tracking_note=EXCLUDED.tracking_note,
-         updated_at=EXCLUDED.updated_at`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         user_id = VALUES(user_id), customer_name = VALUES(customer_name),
+         customer_email = VALUES(customer_email), customer_phone = VALUES(customer_phone),
+         address_line1 = VALUES(address_line1), address_line2 = VALUES(address_line2),
+         city = VALUES(city), district = VALUES(district), postal_code = VALUES(postal_code),
+         notes = VALUES(notes), payment_method = VALUES(payment_method),
+         payment_reference = VALUES(payment_reference), promo_code = VALUES(promo_code),
+         subtotal = VALUES(subtotal), discount_amount = VALUES(discount_amount),
+         shipping_fee = VALUES(shipping_fee), total = VALUES(total),
+         status = VALUES(status), tracking_note = VALUES(tracking_note),
+         updated_at = VALUES(updated_at)`,
       [
         o.id,
         o.orderNumber,
@@ -432,18 +707,18 @@ async function writeRelationalStore(client: PoolClient, data: StoreData): Promis
         o.total,
         o.status,
         o.trackingNote ?? null,
-        o.createdAt,
-        o.updatedAt,
+        toMysqlDateTime(o.createdAt),
+        toMysqlDateTime(o.updatedAt),
       ]
     );
 
-    await client.query("DELETE FROM public.order_items WHERE order_id = $1", [o.id]);
+    await conn.query("DELETE FROM adaredi_order_items WHERE order_id = ?", [o.id]);
     for (const item of o.items) {
-      await client.query(
-        `INSERT INTO public.order_items (
+      await conn.query(
+        `INSERT INTO adaredi_order_items (
            order_id, product_id, product_slug, product_name, image, variant_id,
            size, sheet_style, sku, unit_price, quantity, line_total
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           o.id,
           item.productId,
@@ -462,16 +737,16 @@ async function writeRelationalStore(client: PoolClient, data: StoreData): Promis
     }
   }
 
-  // Reviews
+  // 6. Reviews
   for (const r of data.reviews) {
-    await client.query(
-      `INSERT INTO public.reviews (
+    await conn.query(
+      `INSERT INTO adaredi_reviews (
          id, product_id, product_slug, author_name, location, rating, title,
          comment, verified_purchase, created_at
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-       ON CONFLICT (id) DO UPDATE SET
-         rating=EXCLUDED.rating, title=EXCLUDED.title, comment=EXCLUDED.comment,
-         verified_purchase=EXCLUDED.verified_purchase`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         rating = VALUES(rating), title = VALUES(title),
+         comment = VALUES(comment), verified_purchase = VALUES(verified_purchase)`,
       [
         r.id,
         r.productId,
@@ -481,68 +756,79 @@ async function writeRelationalStore(client: PoolClient, data: StoreData): Promis
         r.rating,
         r.title,
         r.comment,
-        r.verifiedPurchase,
-        r.createdAt,
+        r.verifiedPurchase ? 1 : 0,
+        toMysqlDateTime(r.createdAt),
       ]
     );
   }
 
-  // Contact inquiries
+  // 7. Contact inquiries
   for (const inq of data.inquiries) {
-    await client.query(
-      `INSERT INTO public.contact_inquiries (id, name, email, phone, subject, message, status, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status`,
-      [inq.id, inq.name, inq.email, inq.phone, inq.subject, inq.message, inq.status, inq.createdAt]
+    await conn.query(
+      `INSERT INTO adaredi_contact_inquiries
+         (id, name, email, phone, subject, message, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE status = VALUES(status)`,
+      [
+        inq.id,
+        inq.name,
+        inq.email,
+        inq.phone,
+        inq.subject,
+        inq.message,
+        inq.status,
+        toMysqlDateTime(inq.createdAt),
+      ]
     );
   }
 
-  // Newsletter subscribers
+  // 8. Newsletter subscribers
   for (const s of data.subscribers) {
-    await client.query(
-      `INSERT INTO public.newsletter_subscribers (email, subscribed_at)
-       VALUES ($1,$2)
-       ON CONFLICT (email) DO NOTHING`,
-      [s.email, s.subscribedAt]
+    await conn.query(
+      `INSERT IGNORE INTO adaredi_newsletter_subscribers (email, subscribed_at)
+       VALUES (?, ?)`,
+      [s.email, toMysqlDateTime(s.subscribedAt)]
     );
   }
 
-  // Prune collections only after dependent products are updated/pruned
+  // Prune removed collections after products are updated/deleted
   const collectionIds = data.collections.map((c) => c.id);
   if (collectionIds.length > 0) {
-    await client.query(
-      "DELETE FROM public.collections WHERE NOT (id = ANY($1::text[]))",
-      [collectionIds]
+    const marks = collectionIds.map(() => "?").join(", ");
+    await conn.query(
+      `DELETE FROM adaredi_collections WHERE id NOT IN (${marks})`,
+      collectionIds
     );
   }
 }
 
-async function ensurePostgresSeeded(): Promise<void> {
-  if (!globalThis.__adarediPgInitPromise) {
-    globalThis.__adarediPgInitPromise = (async () => {
-      const pool = getPgPool();
-      const countRes = await pool.query<{ count: string }>(
-        "SELECT count(*)::text AS count FROM public.collections"
+async function ensureMysqlSchemaAndSeed(): Promise<void> {
+  if (!globalThis.__adarediMysqlInitPromise) {
+    globalThis.__adarediMysqlInitPromise = (async () => {
+      const pool = getMysqlPool();
+      await createMysqlTables(pool);
+      const [rows] = await pool.query<RowDataPacket[]>(
+        "SELECT COUNT(*) AS cnt FROM adaredi_collections"
       );
-      if (Number(countRes.rows[0]?.count || 0) === 0) {
-        const client = await pool.connect();
+      if (Number(rows[0]?.cnt || 0) === 0) {
+        const conn = await pool.getConnection();
         try {
-          await client.query("BEGIN");
-          await writeRelationalStore(client, createSeedData());
-          await client.query("COMMIT");
+          await conn.beginTransaction();
+          await writeRelationalStore(conn, createSeedData());
+          await conn.commit();
         } catch (err) {
-          await client.query("ROLLBACK");
+          await conn.rollback();
           throw err;
         } finally {
-          client.release();
+          conn.release();
         }
       }
     })().catch((err) => {
-      globalThis.__adarediPgInitPromise = undefined;
+      globalThis.__adarediMysqlInitPromise = undefined;
       throw err;
     });
   }
-  await globalThis.__adarediPgInitPromise;
+  await globalThis.__adarediMysqlInitPromise;
 }
 
 function getDbFilePath(): string {
@@ -568,10 +854,39 @@ async function ensureStoreFile(filePath: string): Promise<StoreData> {
   }
 }
 
+function isTransientDbError(err: unknown): boolean {
+  const code = (err as { code?: string })?.code;
+  return (
+    code === "ECONNRESET" ||
+    code === "PROTOCOL_CONNECTION_LOST" ||
+    code === "ETIMEDOUT" ||
+    code === "EPIPE" ||
+    code === "PROTOCOL_ENQUEUE_AFTER_FATAL_ERROR"
+  );
+}
+
+async function resetMysqlPool(): Promise<void> {
+  const pool = globalThis.__adarediMysqlPool;
+  globalThis.__adarediMysqlPool = undefined;
+  globalThis.__adarediMysqlInitPromise = undefined;
+  if (pool) {
+    await pool.end().catch(() => undefined);
+  }
+}
+
 export async function readStore(): Promise<StoreData> {
   if (getDatabaseUrl()) {
-    await ensurePostgresSeeded();
-    return queryRelationalStore(getPgPool());
+    try {
+      await ensureMysqlSchemaAndSeed();
+      return await queryRelationalStore(getMysqlPool());
+    } catch (err) {
+      if (isTransientDbError(err)) {
+        await resetMysqlPool();
+        await ensureMysqlSchemaAndSeed();
+        return queryRelationalStore(getMysqlPool());
+      }
+      throw err;
+    }
   }
 
   await writeChain;
@@ -582,23 +897,26 @@ export async function mutateStore<T>(
   updater: (draft: StoreData) => T | Promise<T>
 ): Promise<T> {
   if (getDatabaseUrl()) {
-    await ensurePostgresSeeded();
-    const pool = getPgPool();
-    const client = await pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("SELECT pg_advisory_xact_lock(749201)");
-      const data = await queryRelationalStore(client);
-      const result = await updater(data);
-      await writeRelationalStore(client, data);
-      await client.query("COMMIT");
-      return result;
-    } catch (err) {
-      await client.query("ROLLBACK");
-      throw err;
-    } finally {
-      client.release();
-    }
+    await ensureMysqlSchemaAndSeed();
+    const op = writeChain.then(async () => {
+      const pool = getMysqlPool();
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const data = await queryRelationalStore(conn);
+        const result = await updater(data);
+        await writeRelationalStore(conn, data);
+        await conn.commit();
+        return result;
+      } catch (err) {
+        await conn.rollback();
+        throw err;
+      } finally {
+        conn.release();
+      }
+    });
+    writeChain = op.catch(() => undefined);
+    return op;
   }
 
   const filePath = getDbFilePath();

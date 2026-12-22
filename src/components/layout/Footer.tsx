@@ -179,7 +179,20 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/contact" className="hover:text-white transition">
-                  Contact &amp; Villa Bulk Orders
+                  Contact Us
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy-policy" className="hover:text-white transition">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/terms-and-conditions"
+                  className="hover:text-white transition"
+                >
+                  Terms &amp; Conditions
                 </Link>
               </li>
               <li>
@@ -225,7 +238,23 @@ export function Footer() {
         </div>
 
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
-          <p>© {new Date().getFullYear()} Adaredi (adaredi.com). Crafted for Sri Lanka.</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p>© {new Date().getFullYear()} Adaredi (adaredi.com). Crafted for Sri Lanka.</p>
+            <div className="flex items-center gap-3 text-zinc-400">
+              <Link href="/contact" className="hover:text-white transition">
+                Contact Us
+              </Link>
+              <Link href="/privacy-policy" className="hover:text-white transition">
+                Privacy Policy
+              </Link>
+              <Link
+                href="/terms-and-conditions"
+                className="hover:text-white transition"
+              >
+                Terms &amp; Conditions
+              </Link>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <PayHereLogo size="sm" variant="card" />
             <MintpayLogo size="sm" variant="card" />

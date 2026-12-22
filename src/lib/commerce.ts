@@ -150,14 +150,15 @@ export function calculateShippingFee(
   freeShippingPromo = false
 ): { fee: number; eta: string; isFree: boolean } {
   const normalized = district.trim().toLowerCase();
-  const isMetro = normalized === "colombo" || normalized === "gampaha";
+  const isColombo = normalized === "colombo";
+  const isMetro = isColombo || normalized === "gampaha";
   const eta = isMetro ? "1–2 working days" : "2–4 working days";
 
   if (freeShippingPromo || subtotalAfterDiscount >= FREE_SHIPPING_THRESHOLD) {
     return { fee: 0, eta, isFree: true };
   }
   return {
-    fee: isMetro ? 350 : 550,
+    fee: isColombo ? 420 : 500,
     eta,
     isFree: false,
   };

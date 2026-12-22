@@ -79,6 +79,8 @@ async function main() {
       ["/about", "Adaredi"],
       ["/size-guide", "Official Size Charts"],
       ["/contact", "Contact"],
+      ["/privacy-policy", "Privacy Policy"],
+      ["/terms-and-conditions", "Terms &amp; Conditions"],
       ["/login", "Welcome Back"],
       ["/register", "Create Your Account"],
     ];

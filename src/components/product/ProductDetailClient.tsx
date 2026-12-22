@@ -560,7 +560,7 @@ export function ProductDetailClient({
             <div className="flex items-center gap-2.5 text-ink font-medium">
               <Truck className="w-4 h-4 text-sage-dark shrink-0" />
               <span>
-                Colombo &amp; Gampaha: 1–2 days (Rs. 350) • Islandwide: 2–4 days
+                Colombo: Rs. 420 (1–2 days) • Islandwide: Rs. 500 (2–4 days)
                 (Rs. 550)
               </span>
             </div>

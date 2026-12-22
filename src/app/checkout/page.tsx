@@ -40,8 +40,6 @@ export default function CheckoutPage() {
   const [district, setDistrict] = useState("Colombo");
   const [postalCode, setPostalCode] = useState("");
   const [notes, setNotes] = useState("");
-  const [isChristmasGift, setIsChristmasGift] = useState(false);
-  const [giftMessage, setGiftMessage] = useState("");
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
   const [paymentReference, setPaymentReference] = useState("");
@@ -83,19 +81,7 @@ export default function CheckoutPage() {
             city,
             district,
             postalCode: postalCode || undefined,
-            notes:
-              [
-                isChristmasGift
-                  ? `🎄 CHRISTMAS GIFT${
-                      giftMessage.trim()
-                        ? `: "${giftMessage.trim()}"`
-                        : " (Include Holiday Card)"
-                    }`
-                  : "",
-                notes.trim(),
-              ]
-                .filter(Boolean)
-                .join(" | ") || undefined,
+            notes: notes.trim() || undefined,
           },
           paymentMethod,
           paymentReference: paymentReference || undefined,
@@ -150,6 +136,49 @@ export default function CheckoutPage() {
           `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
             data.order.shippingAddress.email
           )}&payhere=pending`
+        );
+        return;
+      }
+
+      if (paymentMethod === "mintpay") {
+        const mpRes = await fetch("/api/mintpay/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderNumber: data.order.orderNumber,
+            email: data.order.shippingAddress.email,
+          }),
+        });
+        const mpData = (await mpRes.json()) as {
+          mode?: "hosted" | "pending_merchant_id";
+          purchaseId?: string;
+          loginUrl?: string;
+        };
+
+        clearCart();
+
+        if (mpRes.ok && mpData.mode === "hosted" && mpData.purchaseId && mpData.loginUrl) {
+          showToast(`Redirecting to Mintpay for ${data.order.orderNumber}...`);
+          const form = document.createElement("form");
+          form.method = "POST";
+          form.action = mpData.loginUrl;
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = "purchase_id";
+          input.value = mpData.purchaseId;
+          form.appendChild(input);
+          document.body.appendChild(form);
+          form.submit();
+          return;
+        }
+
+        showToast(
+          `Order ${data.order.orderNumber} placed (Mintpay ready — awaiting Merchant ID in .env.local).`
+        );
+        router.push(
+          `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
+            data.order.shippingAddress.email
+          )}&mintpay=pending`
         );
         return;
       }
@@ -336,31 +365,6 @@ export default function CheckoutPage() {
                       className="w-full rounded-xl border border-sand px-4 py-2.5 text-sm focus:outline-none focus:border-sage"
                     />
                   </div>
-
-                  {/* Festive Complimentary Christmas Gift Card Option */}
-                  <div className="sm:col-span-2 p-4 rounded-2xl bg-red-50/70 border border-red-200/80 space-y-3">
-                    <label className="flex items-center gap-2.5 text-sm font-bold text-red-950 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={isChristmasGift}
-                        onChange={(e) => setIsChristmasGift(e.target.checked)}
-                        className="w-4 h-4 rounded accent-red-800"
-                      />
-                      <span>
-                        🎁 Add Complimentary Christmas Gift Card &amp; Festive
-                        Ribbon Wrap (FREE)
-                      </span>
-                    </label>
-                    {isChristmasGift && (
-                      <input
-                        type="text"
-                        value={giftMessage}
-                        onChange={(e) => setGiftMessage(e.target.value)}
-                        placeholder="Write your personalized Christmas message (e.g. Merry Christmas Amma & Thaththa!)"
-                        className="w-full rounded-xl bg-white border border-red-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:outline-none focus:border-red-700"
-                      />
-                    )}
-                  </div>
                 </div>
               </div>
 
@@ -412,16 +416,8 @@ export default function CheckoutPage() {
                       icon: Building2,
                       brandLogo: null,
                       badge: null,
-                      title: "Direct Bank Transfer (Sampath / Commercial Bank)",
-                      desc: "Transfer online via CEFTS/SLIPS and enter your reference number.",
-                    },
-                    {
-                      id: "card" as const,
-                      icon: CreditCard,
-                      brandLogo: null,
-                      badge: null,
-                      title: "Visa / Mastercard Full Payment",
-                      desc: "Encrypted LKR card payment authorization.",
+                      title: "Direct Bank Transfer (Hatton National Bank)",
+                      desc: "Transfer online via CEFTS/SLIPS to our HNB Kadawatha account and enter your reference number.",
                     },
                   ].map((opt) => (
                     <label
@@ -548,39 +544,30 @@ export default function CheckoutPage() {
 
                 {paymentMethod === "bank_transfer" && (
                   <div className="p-4 rounded-2xl bg-oat border border-sand text-xs space-y-2">
-                    <p className="font-semibold text-ink">
-                      Bank Account: Adaredi Home Textiles (Pvt) Ltd
-                    </p>
-                    <p className="text-muted">
-                      Sampath Bank — Thimbirigasyaya Branch • Acc No:{" "}
-                      <strong className="text-ink">1029 5400 8821</strong>
-                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-ink">
+                      <p>
+                        <span className="text-muted">Bank:</span>{" "}
+                        <strong>Hatton National Bank</strong>
+                      </p>
+                      <p>
+                        <span className="text-muted">Account Name:</span>{" "}
+                        <strong>ADAREDI.COM</strong>
+                      </p>
+                      <p>
+                        <span className="text-muted">Account Number:</span>{" "}
+                        <strong className="font-mono text-sm">084010026847</strong>
+                      </p>
+                      <p>
+                        <span className="text-muted">Branch:</span>{" "}
+                        <strong>Kadawatha Branch</strong>
+                      </p>
+                    </div>
                     <input
                       type="text"
                       value={paymentReference}
                       onChange={(e) => setPaymentReference(e.target.value)}
                       placeholder="Optional: Transfer Reference / Slip ID"
                       className="w-full rounded-xl bg-white border border-sand px-3.5 py-2 text-sm text-ink"
-                    />
-                  </div>
-                )}
-
-                {paymentMethod === "card" && (
-                  <div className="p-4 rounded-2xl bg-oat border border-sand grid grid-cols-2 gap-3">
-                    <input
-                      type="text"
-                      placeholder="Card Number (Demo: 4242 •••• •••• 4242)"
-                      className="col-span-2 rounded-xl bg-white border border-sand px-3.5 py-2 text-sm"
-                    />
-                    <input
-                      type="text"
-                      placeholder="MM / YY"
-                      className="rounded-xl bg-white border border-sand px-3.5 py-2 text-sm"
-                    />
-                    <input
-                      type="text"
-                      placeholder="CVC"
-                      className="rounded-xl bg-white border border-sand px-3.5 py-2 text-sm"
                     />
                   </div>
                 )}
