@@ -192,18 +192,18 @@ export async function POST(req: NextRequest) {
             : "pending",
         trackingNote:
           parsed.paymentMethod === "cod"
-            ? "Order received — Preparing for Cash on Delivery dispatch."
+            ? "Order received. Preparing for Cash on Delivery dispatch."
             : parsed.paymentMethod === "payhere"
-              ? "Order created — Awaiting PayHere online payment confirmation."
+              ? "Order created. Awaiting PayHere online payment confirmation."
               : parsed.paymentMethod === "payments_lk"
-                ? "Order created — Awaiting Payments.lk 3D Secure payment confirmation."
+                ? "Order created. Awaiting Payments.lk 3D Secure payment confirmation."
                 : parsed.paymentMethod === "bank_transfer"
                 ? "Awaiting bank transfer verification by our Kadawatha team."
                 : parsed.paymentMethod === "mintpay"
-                  ? "Mintpay 1st installment authorized — Queued for packing."
+                  ? "Mintpay 1st installment authorized. Queued for packing."
                   : parsed.paymentMethod === "koko"
-                    ? "Koko Pay 1st installment authorized — Queued for packing."
-                    : "Payment authorized — Queued for packing.",
+                    ? "Koko Pay 1st installment authorized. Queued for packing."
+                    : "Payment authorized. Queued for packing.",
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       };

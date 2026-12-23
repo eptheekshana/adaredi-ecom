@@ -40,7 +40,7 @@ export default async function ShopPage({
             </h1>
             <p className="text-sm sm:text-base text-zinc-500 max-w-2xl">
               100% Fully Cotton &amp; Twill Cotton sets in Flat and 360° Fitted
-              styles — Single (6×3 ft) to Super King (6×7 ft). Every set
+              styles, from Single (6×3 ft) to Super King (6×7 ft). Every set
               includes 1 Bedsheet &amp; 2 Pillow Cases.
             </p>
           </div>

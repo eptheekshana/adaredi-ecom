@@ -17,7 +17,7 @@ import { ChristmasAmbiance } from "@/components/christmas/ChristmasAmbiance";
 
 export const metadata: Metadata = {
   title: {
-    default: "Adaredi — Luxury Cotton Bedsheets & Home Textiles | adaredi.com",
+    default: "Adaredi | Luxury Cotton Bedsheets & Home Textiles | adaredi.com",
     template: "%s | Adaredi.com",
   },
   description:

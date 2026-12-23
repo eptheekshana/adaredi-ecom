@@ -54,8 +54,8 @@ export function Footer() {
             </h3>
             <p className="text-zinc-300 text-sm">
               Enjoy <strong className="text-amber-300">Rs. 100 Off</strong>{" "}
-              across our entire Twill Cotton Collection — automatically applied,
-              no coupon needed.
+              across our entire Twill Cotton Collection, automatically applied
+              with no coupon needed.
             </p>
           </div>
 

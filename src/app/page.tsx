@@ -122,7 +122,7 @@ export default async function HomePage() {
               Enjoy an automatic{" "}
               <strong className="text-amber-300">Rs. 100 discount</strong>{" "}
               across our entire <strong>Twill Cotton Collection</strong>{" "}
-              (starting at Rs. 1,300, reduced from Rs. 1,400) — with islandwide
+              (starting at Rs. 1,300, reduced from Rs. 1,400), with islandwide
               delivery across Sri Lanka!
             </p>
           </div>

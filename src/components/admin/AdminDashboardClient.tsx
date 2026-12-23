@@ -131,7 +131,13 @@ export function AdminDashboardClient() {
       showToast(err.error || "Could not update product.", "error");
       return false;
     }
-    showToast("Product updated successfully");
+    if (payload.setAllStock === 0) {
+      showToast("Product marked as Out of Stock", "info");
+    } else if (typeof payload.setAllStock === "number" && payload.setAllStock > 0) {
+      showToast(`Product restocked (${payload.setAllStock} per size)`);
+    } else {
+      showToast("Product updated successfully");
+    }
     await loadDashboard(true);
     return true;
   }

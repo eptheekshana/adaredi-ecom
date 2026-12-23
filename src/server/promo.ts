@@ -56,7 +56,7 @@ export function evaluatePromoCode(
       discountType: "freeship",
       discountAmount: 0,
       freeShipping: true,
-      message: `${found.code} applied — Free islandwide delivery!`,
+      message: `${found.code} applied: Free islandwide delivery!`,
     };
   }
 
@@ -71,6 +71,6 @@ export function evaluatePromoCode(
     discountType: found.discountType,
     discountAmount,
     freeShipping: false,
-    message: `${found.code} applied — You saved ${formatLKR(discountAmount)}!`,
+    message: `${found.code} applied: You saved ${formatLKR(discountAmount)}!`,
   };
 }

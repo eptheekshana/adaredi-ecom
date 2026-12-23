@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
         const target = s.orders.find((o) => o.orderNumber === order.orderNumber);
         if (target) {
           target.status = "confirmed";
-          target.trackingNote = `Mintpay payment approved (Ref ${order.paymentReference}) — Queued for Kadawatha dispatch.`;
+          target.trackingNote = `Mintpay payment approved (Ref ${order.paymentReference}). Queued for Kadawatha dispatch.`;
           target.updatedAt = new Date().toISOString();
         }
       });

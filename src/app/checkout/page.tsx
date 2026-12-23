@@ -142,7 +142,7 @@ export default function CheckoutPage() {
         }
 
         showToast(
-          `Order ${data.order.orderNumber} created (PayHere ready — awaiting Merchant ID in .env.local).`
+          `Order ${data.order.orderNumber} created (PayHere ready, awaiting Merchant ID in .env.local).`
         );
         router.push(
           `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
@@ -176,7 +176,7 @@ export default function CheckoutPage() {
         }
 
         showToast(
-          `Order ${data.order.orderNumber} created (Payments.lk ready — awaiting API keys in .env.local).`
+          `Order ${data.order.orderNumber} created (Payments.lk ready, awaiting API keys in .env.local).`
         );
         router.push(
           `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
@@ -219,7 +219,7 @@ export default function CheckoutPage() {
         }
 
         showToast(
-          `Order ${data.order.orderNumber} placed (Mintpay ready — awaiting Merchant ID in .env.local).`
+          `Order ${data.order.orderNumber} placed (Mintpay ready, awaiting Merchant ID in .env.local).`
         );
         router.push(
           `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
@@ -454,7 +454,7 @@ export default function CheckoutPage() {
                       brandLogo: <MintpayLogo size="md" variant="card" />,
                       badge: "bg-[#031E36] text-white",
                       badgeText: "0% Interest",
-                      title: `Mintpay — 3 × ${formatLKR(installments[0])}`,
+                      title: `Mintpay: 3 × ${formatLKR(installments[0])}`,
                       desc: "Split into 3 interest-free monthly installments using any Visa or Mastercard.",
                     },
                     {
@@ -463,7 +463,7 @@ export default function CheckoutPage() {
                       brandLogo: <KokoLogo size="md" variant="card" />,
                       badge: "bg-indigo-950 text-white",
                       badgeText: "0% Interest",
-                      title: `Koko Pay — 3 × ${formatLKR(installments[0])}`,
+                      title: `Koko Pay: 3 × ${formatLKR(installments[0])}`,
                       desc: "Pay 1/3 today and the rest over 60 days with zero interest via Koko.",
                     },
                     {
@@ -744,7 +744,7 @@ export default function CheckoutPage() {
                   <Lock className="w-4 h-4" />
                   {submitting
                     ? "Confirming Your Order..."
-                    : `Place Order — ${formatLKR(total)}`}
+                    : `Place Order (${formatLKR(total)})`}
                 </button>
 
                 <p className="text-xs text-muted text-center flex items-center justify-center gap-1.5">

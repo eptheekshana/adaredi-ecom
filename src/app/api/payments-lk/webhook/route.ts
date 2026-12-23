@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
         order.status = "confirmed";
         order.paymentReference = payment.id || order.paymentReference;
-        order.trackingNote = `Payments.lk payment verified (Ref ${payment.id}) — Queued for Kadawatha dispatch.`;
+        order.trackingNote = `Payments.lk payment verified (Ref ${payment.id}). Queued for Kadawatha dispatch.`;
         order.updatedAt = new Date().toISOString();
         return order;
       });

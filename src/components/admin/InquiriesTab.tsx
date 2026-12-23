@@ -210,7 +210,7 @@ export function InquiriesTab({
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-sand/70">
                     <div className="flex flex-wrap items-center gap-2">
                       <a
-                        href={`mailto:${inq.email}?subject=${encodeURIComponent(`Re: ${inq.subject} — Adaredi`)}`}
+                        href={`mailto:${inq.email}?subject=${encodeURIComponent(`Re: ${inq.subject} | Adaredi`)}`}
                         className="inline-flex items-center gap-1.5 rounded-full bg-oat px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-sand transition"
                       >
                         <Mail className="w-3.5 h-3.5" />

@@ -10,6 +10,7 @@ import {
   getMaxComparePrice,
   getMinPrice,
   getThreeInstallments,
+  getTotalStock,
 } from "@/lib/commerce";
 import { KokoLogo, MintpayLogo } from "@/components/payments/PaymentLogos";
 import type { Product } from "@/server/types";
@@ -37,6 +38,7 @@ export function ProductCard({ product }: { product: Product }) {
 
   const minPrice = getMinPrice(product);
   const compareAt = getMaxComparePrice(product);
+  const isOutOfStock = getTotalStock(product) <= 0;
   const defaultVariant =
     product.variants.find(
       (v) =>
@@ -77,7 +79,7 @@ export function ProductCard({ product }: { product: Product }) {
             alt={product.name}
             className={`w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${
               isRealPhoto ? "object-top scale-[1.08] group-hover:scale-[1.13]" : ""
-            }`}
+            } ${isOutOfStock ? "opacity-70 grayscale-[25%]" : ""}`}
           />
         </Link>
 
@@ -98,7 +100,12 @@ export function ProductCard({ product }: { product: Product }) {
                 ? "Rs. 220 Add-On"
                 : "Twill • Rs. 100 Off"}
           </span>
-          {product.bestseller && (
+          {isOutOfStock && (
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-600 text-white shadow-sm">
+              Out of Stock
+            </span>
+          )}
+          {!isOutOfStock && product.bestseller && (
             <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/90 backdrop-blur-md text-zinc-900 border border-zinc-200/60">
               Bestseller
             </span>
@@ -119,18 +126,27 @@ export function ProductCard({ product }: { product: Product }) {
           <Heart className={`w-4 h-4 ${saved ? "fill-current" : ""}`} />
         </button>
 
-        {/* Floating Quick-Add Glass Pill */}
-        {defaultVariant && defaultVariant.stock > 0 && (
-          <div className="absolute inset-x-3 bottom-3 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
-            <button
-              type="button"
-              onClick={handleQuickAdd}
-              className="w-full rounded-2xl bg-zinc-950/90 hover:bg-emerald-900 text-white py-2.5 px-4 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg backdrop-blur-md transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Quick Add ({formatVariantLabel(defaultVariant.size, defaultVariant.sheetStyle)})
-            </button>
+        {/* Floating Quick-Add Glass Pill or Out of Stock Banner */}
+        {isOutOfStock ? (
+          <div className="absolute inset-x-3 bottom-3 pointer-events-none">
+            <div className="w-full rounded-2xl bg-zinc-950/80 text-white py-2 px-4 text-xs font-semibold text-center backdrop-blur-md">
+              Currently Out of Stock
+            </div>
           </div>
+        ) : (
+          defaultVariant &&
+          defaultVariant.stock > 0 && (
+            <div className="absolute inset-x-3 bottom-3 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+              <button
+                type="button"
+                onClick={handleQuickAdd}
+                className="w-full rounded-2xl bg-zinc-950/90 hover:bg-emerald-900 text-white py-2.5 px-4 text-xs font-semibold flex items-center justify-center gap-1.5 shadow-lg backdrop-blur-md transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Quick Add ({formatVariantLabel(defaultVariant.size, defaultVariant.sheetStyle)})
+              </button>
+            </div>
+          )
         )}
       </div>
 

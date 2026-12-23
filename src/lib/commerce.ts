@@ -63,10 +63,10 @@ export const FULLY_COTTON_SPEC: OfficialSizePricingRow[] = [
 ];
 
 /**
- * Official Adaredi Twill Cotton Collection — Special Discount Price List
+ * Official Adaredi Twill Cotton Collection - Special Discount Price List
  * (Rs. 100 discount applied across all Twill Cotton sets)
  * Every set includes 1 Bedsheet & 2 Pillow Cases
- * Extra Pillow Case — Rs. 220 (Each)
+ * Extra Pillow Case - Rs. 220 (Each)
  */
 export const TWILL_COTTON_SPEC: OfficialSizePricingRow[] = [
   {

@@ -167,7 +167,7 @@ export default function CartPage() {
               <Sparkles className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
               <span>
                 <strong>Rs. 100 Special Discount</strong> is already applied on
-                all Twill Cotton bedsheet sets — no coupon code required.
+                all Twill Cotton bedsheet sets, with no coupon code required.
               </span>
             </div>
 

@@ -144,7 +144,7 @@ const TWILL_DESIGNS: TwillDesignSeed[] = [
     title: "Indigo Navy Tropical Palm Fronds Twill Bedsheet Set (#1046)",
     subtitle: 'Twill Cotton (90" Length) • Coastal Resort Print • Rs. 100 Off',
     description:
-      "Crisp white and ice-blue sweeping palm fronds drift over a deep indigo-navy Twill Cotton ground. Breathable, crease-resistant, and cool on warm tropical nights—available in Flat Set (from Rs. 1,300) and Fitted Set (from Rs. 1,800).",
+      "Crisp white and ice-blue sweeping palm fronds drift over a deep indigo-navy Twill Cotton ground. Breathable, crease-resistant, and cool on warm tropical nights, available in Flat Set (from Rs. 1,300) and Fitted Set (from Rs. 1,800).",
     collectionSlug: "coastal-serene",
     colorName: "Deep Indigo & Ice Palm",
     colorHex: "#1F5082",
@@ -414,7 +414,7 @@ const TWILL_DESIGNS: TwillDesignSeed[] = [
     title: "Ocean-Blue Dino Island Palm Twill Bedsheet Set (#1050)",
     subtitle: 'Twill Cotton (90" Length) • Kids Adventure Print • Rs. 100 Off',
     description:
-      "Turn bedtime into a prehistoric island adventure! Friendly coral, mint, and sunny-yellow dinosaurs roam among white palm trees on vibrant cobalt-blue Twill Cotton—available from Single (6×3 ft) up to Super King (6×7 ft).",
+      "Turn bedtime into a prehistoric island adventure! Friendly coral, mint, and sunny-yellow dinosaurs roam among white palm trees on vibrant cobalt-blue Twill Cotton, available from Single (6×3 ft) up to Super King (6×7 ft).",
     collectionSlug: "playful-kids",
     colorName: "Cobalt Ocean & Coral Dino",
     colorHex: "#446FB3",
@@ -590,7 +590,7 @@ export function createSeedData(): StoreData {
       name: "Twill Cotton Collection",
       subtitle: "26 Available Designs • Rs. 100 Off Every Set • Flat from Rs. 1,300",
       description:
-        'Explore all 26 available prints in our soft, durable diagonal-weave Twill Cotton bedsheet collection (90-inch sheet length from Single to Super King)—with an automatic Rs. 100 discount on every set. Includes 1 Bedsheet & 2 Pillow Cases, plus Extra Pillow Cases at Rs. 220 each.',
+        'Explore all 26 available prints in our soft, durable diagonal-weave Twill Cotton bedsheet collection (90-inch sheet length from Single to Super King), with an automatic Rs. 100 discount on every set. Includes 1 Bedsheet & 2 Pillow Cases, plus Extra Pillow Cases at Rs. 220 each.',
       image: "/images/products/twill-studio/twill-1016.jpg",
       accentColor: "#5F7161",
     },
@@ -610,7 +610,7 @@ export function createSeedData(): StoreData {
       name: "Coastal & Serene",
       subtitle: "Indigo palm fronds, ocean weaves & cottage plaids",
       description:
-        "Airy, moisture-wicking weaves in calming coastal blues and gingham checks—crafted to keep you cool through warm tropical nights.",
+        "Airy, moisture-wicking weaves in calming coastal blues and gingham checks, crafted to keep you cool through warm tropical nights.",
       image: "/images/products/twill-studio/twill-1046.jpg",
       accentColor: "#4A778B",
     },
@@ -767,7 +767,7 @@ export function createSeedData(): StoreData {
       name: "Ginkgo Leaf Pattern Striped Bedsheet Set",
       subtitle: '100% Fully Cotton (100" Length) • Flat & Fitted Sets',
       description:
-        "Adaredi's signature botanical print on 100% Fully Cotton with generous 100-inch sheet length. Delicate sage and golden ginkgo leaves float across fine pinstripes—silky, airy, and tailored for Single (6×3 ft) up to Super King (6×7 ft) beds.",
+        "Adaredi's signature botanical print on 100% Fully Cotton with generous 100-inch sheet length. Delicate sage and golden ginkgo leaves float across fine pinstripes, silky, airy, and tailored for Single (6×3 ft) up to Super King (6×7 ft) beds.",
       collectionSlug: "botanical-nature",
       fabricTier: "fully-cotton",
       fabric: "100% Pure Cotton",
@@ -912,14 +912,14 @@ export function createSeedData(): StoreData {
       createdAt: "2026-11-15T09:00:00.000Z",
     },
 
-    // --- EXTRA PILLOW CASE — Rs. 220 (Each) ---
+    // --- EXTRA PILLOW CASE: Rs. 220 (Each) ---
     {
       id: "prod-13",
       slug: EXTRA_PILLOWCASE_SLUG,
       name: "Extra Matching Pillow Case (Each)",
       subtitle: "Twill Cotton Add-On • Rs. 220 Each • Matched to Your Order",
       description:
-        "Every Adaredi bedsheet set already includes 2 matching pillow cases. Need extras for bolsters or 4-pillow bed styling? Add individual Extra Pillow Cases for Rs. 220 each—automatically matched to the bedsheet print/color in your order (or specify your preferred design code #1001–#1106 at checkout).",
+        "Every Adaredi bedsheet set already includes 2 matching pillow cases. Need extras for bolsters or 4-pillow bed styling? Add individual Extra Pillow Cases for Rs. 220 each, automatically matched to the bedsheet print/color in your order (or specify your preferred design code #1001–#1106 at checkout).",
       collectionSlug: "twill-cotton",
       fabricTier: "twill-cotton",
       isAccessory: true,
@@ -1144,7 +1144,7 @@ export function createSeedData(): StoreData {
         shippingFee: 0,
         total: 5590,
         status: "delivered",
-        trackingNote: "Delivered by Colombo Express Courier — signed at reception.",
+        trackingNote: "Delivered by Colombo Express Courier, signed at reception.",
         createdAt: "2026-12-06T10:15:00.000Z",
         updatedAt: "2026-12-07T15:40:00.000Z",
       },
@@ -1181,7 +1181,7 @@ export function createSeedData(): StoreData {
         shippingFee: 500,
         total: 2400,
         status: "shipped",
-        trackingNote: "Dispatched via Southern Express — arriving tomorrow morning.",
+        trackingNote: "Dispatched via Southern Express, arriving tomorrow morning.",
         createdAt: "2026-12-08T13:20:00.000Z",
         updatedAt: "2026-12-08T18:05:00.000Z",
       },

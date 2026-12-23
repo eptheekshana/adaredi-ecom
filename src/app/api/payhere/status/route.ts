@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
           if (result.payment?.payment_id) {
             target.paymentReference = String(result.payment.payment_id);
           }
-          target.trackingNote = `PayHere payment verified via Retrieval API (Ref ${result.payment?.payment_id ?? "PayHere"}) — Queued for Kadawatha dispatch.`;
+          target.trackingNote = `PayHere payment verified via Retrieval API (Ref ${result.payment?.payment_id ?? "PayHere"}). Queued for Kadawatha dispatch.`;
           target.updatedAt = new Date().toISOString();
         }
       });

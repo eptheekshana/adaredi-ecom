@@ -94,7 +94,7 @@ const PRODUCTS = [
   },
   {
     slug: "pure-twill-cotton-essential-warm-sand",
-    title: "Pure Twill — Warm Sand",
+    title: "Pure Twill: Warm Sand",
     subtitle: "Signature Diagonal Weave",
     bg: "#F2EAE0",
     sheetBase: "#E8DCCB",
@@ -105,7 +105,7 @@ const PRODUCTS = [
   },
   {
     slug: "pure-twill-cotton-essential-eucalyptus-sage",
-    title: "Pure Twill — Eucalyptus",
+    title: "Pure Twill: Eucalyptus",
     subtitle: "Signature Diagonal Weave",
     bg: "#E9EFE9",
     sheetBase: "#CFDCD0",

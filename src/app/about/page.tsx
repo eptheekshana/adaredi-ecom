@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Feather, HeartHandshake, Leaf, Sun } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Our Story — Woven for Tropical Rest",
+  title: "Our Story | Woven for Tropical Rest",
   description:
     "Learn how Adaredi crafts breathable pure cotton and twill bedsheet sets tailored for Sri Lankan homes.",
 };
@@ -44,7 +44,7 @@ export default function AboutPage() {
           {
             icon: Feather,
             title: "Generous Local Mattress Sizing",
-            desc: "We measure our Single, Double, Queen, and King sheets for real Sri Lankan mattresses—giving you deep corners that stay tucked in.",
+            desc: "We measure our Single, Double, Queen, and King sheets for real Sri Lankan mattresses, giving you deep corners that stay tucked in.",
           },
           {
             icon: HeartHandshake,

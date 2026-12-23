@@ -6,7 +6,9 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Ban,
   Boxes,
+  CheckCircle2,
   Edit3,
   ImagePlus,
   Loader2,
@@ -549,7 +551,13 @@ export function ProductsTab({
               ) : (
                 filtered.map((p) => {
                   const totalStock = getTotalStock(p);
-                  const lowCount = p.variants.filter((v) => v.stock <= 5).length;
+                  const isOutOfStock = totalStock <= 0;
+                  const lowCount = p.variants.filter(
+                    (v) => v.stock > 0 && v.stock <= 5
+                  ).length;
+                  const outVariantCount = p.variants.filter(
+                    (v) => v.stock <= 0
+                  ).length;
                   const isStockOpen = expandedStockSlug === p.slug;
                   const maxPrice = p.variants.length
                     ? Math.max(...p.variants.map((v) => v.price))
@@ -626,19 +634,60 @@ export function ProductsTab({
                             className="text-left group"
                             title="Click to adjust variant stock"
                           >
-                            <span className="font-semibold text-ink group-hover:text-sage-dark underline decoration-dotted">
-                              {totalStock} units
-                            </span>
-                            {lowCount > 0 && (
-                              <span className="block text-[11px] text-amber-700 inline-flex items-center gap-1">
-                                <AlertTriangle className="w-3 h-3" />
-                                {lowCount} low
+                            {isOutOfStock ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">
+                                <Ban className="w-3 h-3" />
+                                Out of Stock
                               </span>
+                            ) : (
+                              <>
+                                <span className="font-semibold text-ink group-hover:text-sage-dark underline decoration-dotted">
+                                  {totalStock} units
+                                </span>
+                                {(lowCount > 0 || outVariantCount > 0) && (
+                                  <span className="block text-[11px] text-amber-700 inline-flex items-center gap-1">
+                                    <AlertTriangle className="w-3 h-3" />
+                                    {outVariantCount > 0
+                                      ? `${outVariantCount} sold out`
+                                      : `${lowCount} low`}
+                                  </span>
+                                )}
+                              </>
                             )}
                           </button>
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void onUpdateProduct(p.slug, {
+                                  setAllStock: isOutOfStock ? 15 : 0,
+                                })
+                              }
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition ${
+                                isOutOfStock
+                                  ? "bg-rose-100 text-rose-700 border border-rose-200 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-200"
+                                  : "bg-oat text-muted hover:bg-rose-50 hover:text-rose-700"
+                              }`}
+                              title={
+                                isOutOfStock
+                                  ? "Click to restock all sizes (15 each)"
+                                  : "Click to mark entire product out of stock"
+                              }
+                            >
+                              {isOutOfStock ? (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  Mark In Stock
+                                </>
+                              ) : (
+                                <>
+                                  <Ban className="w-3 h-3" />
+                                  Set Out of Stock
+                                </>
+                              )}
+                            </button>
                             <button
                               type="button"
                               onClick={() =>
@@ -726,11 +775,45 @@ export function ProductsTab({
                         <tr className="bg-oat/50">
                           <td colSpan={6} className="p-4">
                             <div className="rounded-2xl bg-white border border-sand p-4 space-y-3">
-                              <div className="flex items-center justify-between">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <p className="text-xs font-bold text-ink">
-                                  Quick Stock Editor — {p.name}
+                                  Quick Stock Editor: {p.name}
                                 </p>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const zeroed: Record<string, number> = {};
+                                      p.variants.forEach((v) => {
+                                        zeroed[v.id] = 0;
+                                      });
+                                      setStockDrafts((prev) => ({
+                                        ...prev,
+                                        ...zeroed,
+                                      }));
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                                  >
+                                    <Ban className="w-3 h-3" />
+                                    Set All to 0
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const restocked: Record<string, number> = {};
+                                      p.variants.forEach((v) => {
+                                        restocked[v.id] =
+                                          (stockDrafts[v.id] ?? v.stock) + 15;
+                                      });
+                                      setStockDrafts((prev) => ({
+                                        ...prev,
+                                        ...restocked,
+                                      }));
+                                    }}
+                                    className="rounded-full border border-emerald-200 bg-sage-light px-3 py-1 text-[11px] font-semibold text-sage-dark hover:bg-emerald-100"
+                                  >
+                                    +15 All
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => setExpandedStockSlug(null)}
@@ -1270,6 +1353,38 @@ export function ProductsTab({
                     </button>
                     <button
                       type="button"
+                      onClick={() => {
+                        const allZero = form.variants.every(
+                          (v) => Number(v.stock) <= 0
+                        );
+                        setForm((prev) => ({
+                          ...prev,
+                          variants: prev.variants.map((v) => ({
+                            ...v,
+                            stock: allZero ? 15 : 0,
+                          })),
+                        }));
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold border transition ${
+                        form.variants.every((v) => Number(v.stock) <= 0)
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                          : "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100"
+                      }`}
+                    >
+                      {form.variants.every((v) => Number(v.stock) <= 0) ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Restock All (15)
+                        </>
+                      ) : (
+                        <>
+                          <Ban className="w-3.5 h-3.5" />
+                          Mark Out of Stock
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
                       onClick={addBlankVariant}
                       className="inline-flex items-center gap-1 rounded-full bg-sage-light text-sage-dark px-3 py-1.5 text-[11px] font-semibold hover:bg-emerald-100"
                     >
@@ -1366,7 +1481,7 @@ export function ProductsTab({
                                     : undefined,
                                 })
                               }
-                              placeholder="—"
+                              placeholder="None"
                               className="w-24 rounded-lg border border-sand px-2 py-1 text-xs"
                             />
                           </td>

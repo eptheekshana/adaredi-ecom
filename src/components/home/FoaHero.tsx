@@ -32,7 +32,7 @@ const SLIDES: HeroSlide[] = [
   {
     id: "twill-discount",
     eyebrow: "CHRISTMAS SPECIAL OFFER • AUTOMATIC DISCOUNT",
-    heading: "TWILL COTTON — RS. 100 OFF",
+    heading: "TWILL COTTON: RS. 100 OFF",
     subheading:
       "Flat & 360° Fitted sets starting at Rs. 1,300 • Pay in 3 × 0% with Mintpay & KOKO",
     ctaLabel: "Shop Now",

@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
 
       if (status_code === "2") {
         order.status = "confirmed";
-        order.trackingNote = `PayHere payment verified (${method || "Online"} • Ref ${payment_id}) — Queued for Kadawatha dispatch.`;
+        order.trackingNote = `PayHere payment verified (${method || "Online"} • Ref ${payment_id}). Queued for Kadawatha dispatch.`;
       } else if (status_code === "0") {
         order.status = "pending";
         order.trackingNote = `PayHere payment pending confirmation (Ref ${payment_id}).`;

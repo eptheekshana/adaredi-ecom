@@ -118,7 +118,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="max-w-md mx-auto px-4 py-20 text-center text-muted">
-          Welcome Back — Loading sign-in...
+          Welcome Back. Loading sign-in...
         </div>
       }
     >

@@ -491,7 +491,7 @@ export function MarketingTab({
                         <p className="text-xs text-muted">{c.email}</p>
                       </td>
                       <td className="py-3 px-4 text-xs text-muted">
-                        {c.phone || "—"}
+                        {c.phone || "-"}
                       </td>
                       <td className="py-3 px-4">
                         <span

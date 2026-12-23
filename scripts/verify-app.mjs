@@ -699,6 +699,61 @@ async function main() {
     assert.equal(editedProd.variants[0].stock, 25);
     assert.equal(editedProd.images.length, 2);
 
+    // Verify setting entire product Out of Stock via setAllStock: 0 blocks checkout, and setAllStock: 15 restores it
+    const oosRes = await fetch(`${BASE}/api/products/${createdProd.slug}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({ setAllStock: 0 }),
+    });
+    assert.equal(oosRes.status, 200);
+    const { product: oosProd } = await oosRes.json();
+    assert.ok(
+      oosProd.variants.every((v) => v.stock === 0),
+      "setAllStock: 0 must mark every variant out of stock"
+    );
+
+    const oosOrderRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          {
+            productId: oosProd.id,
+            variantId: oosProd.variants[0].id,
+            quantity: 1,
+          },
+        ],
+        shippingAddress: {
+          fullName: "OOS Test",
+          email: "oos@adaredi.com",
+          phone: "0771122334",
+          addressLine1: "10 Main St",
+          city: "Colombo",
+          district: "Colombo",
+        },
+        paymentMethod: "cod",
+      }),
+    });
+    assert.equal(oosOrderRes.status, 400, "Out-of-stock product order must be rejected");
+
+    const restockRes = await fetch(`${BASE}/api/products/${createdProd.slug}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({ setAllStock: 15 }),
+    });
+    assert.equal(restockRes.status, 200);
+    const { product: restockedProd } = await restockRes.json();
+    assert.ok(
+      restockedProd.variants.every((v) => v.stock === 15),
+      "setAllStock: 15 must restock every variant"
+    );
+
     const delProdRes = await fetch(`${BASE}/api/products/${createdProd.slug}`, {
       method: "DELETE",
       headers: { Cookie: cookieHeader },

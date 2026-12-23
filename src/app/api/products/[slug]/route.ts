@@ -22,6 +22,7 @@ const UpdateProductSchema = z.object({
   featured: z.boolean().optional(),
   bestseller: z.boolean().optional(),
   badges: z.array(z.string()).optional(),
+  setAllStock: z.number().int().min(0).optional(),
   variants: z
     .array(
       z.object({
@@ -147,8 +148,16 @@ export async function PATCH(
         });
       }
 
+      if (parsed.setAllStock !== undefined) {
+        nextVariants = nextVariants.map((v) => ({
+          ...v,
+          stock: parsed.setAllStock!,
+        }));
+      }
+
       const otherFields = { ...parsed };
       delete otherFields.variants;
+      delete otherFields.setAllStock;
       store.products[idx] = {
         ...current,
         ...otherFields,

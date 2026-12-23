@@ -242,14 +242,14 @@ function buildOrderEmailHtml(
 function buildOrderEmailText(order: Order, heading: string, intro: string, appOrigin: string): string {
   const lines = order.items.map(
     (item) =>
-      `- ${item.productName} (${formatVariantLabel(item.size, item.sheetStyle)}) x${item.quantity} — ${formatLKR(item.lineTotal)}`
+      `- ${item.productName} (${formatVariantLabel(item.size, item.sheetStyle)}) x${item.quantity}: ${formatLKR(item.lineTotal)}`
   );
   const trackingUrl = `${appOrigin}/order-confirmation/${encodeURIComponent(
     order.orderNumber
   )}?email=${encodeURIComponent(order.shippingAddress.email)}`;
 
   return [
-    `adaredi.com — ${heading}`,
+    `adaredi.com | ${heading}`,
     `Order: ${order.orderNumber}`,
     "",
     intro,
@@ -286,7 +286,7 @@ export async function sendOrderPlacedEmails(order: Order): Promise<{
 
   const customer = await sendViaResend({
     to: order.shippingAddress.email,
-    subject: `Order Confirmed: ${order.orderNumber} — adaredi.com`,
+    subject: `Order Confirmed: ${order.orderNumber} | adaredi.com`,
     html: buildOrderEmailHtml(order, heading, intro, cfg.appOrigin),
     text: buildOrderEmailText(order, heading, intro, cfg.appOrigin),
   });
@@ -318,12 +318,12 @@ export async function sendOrderPlacedEmails(order: Order): Promise<{
 
 export async function sendPaymentConfirmedEmail(order: Order): Promise<EmailSendResult> {
   const cfg = getResendConfig();
-  const heading = "Payment Verified — Order Confirmed";
+  const heading = "Payment Verified: Order Confirmed";
   const intro = `Your PayHere payment for order ${order.orderNumber} has been verified. Our Kadawatha team is now packing your order for delivery.`;
 
   return sendViaResend({
     to: order.shippingAddress.email,
-    subject: `Payment Verified: ${order.orderNumber} — adaredi.com`,
+    subject: `Payment Verified: ${order.orderNumber} | adaredi.com`,
     html: buildOrderEmailHtml(order, heading, intro, cfg.appOrigin),
     text: buildOrderEmailText(order, heading, intro, cfg.appOrigin),
   });

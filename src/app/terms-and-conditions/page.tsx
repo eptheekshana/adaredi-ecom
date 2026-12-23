@@ -4,9 +4,9 @@ import Link from "next/link";
 import { FileText } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions — adaredi.com",
+  title: "Terms & Conditions | adaredi.com",
   description:
-    "Terms and conditions for shopping at adaredi.com — Sri Lanka delivery rates, official bedding sizes, payments, and 7-day easy exchanges.",
+    "Terms and conditions for shopping at adaredi.com, including Sri Lanka delivery rates, official bedding sizes, payments, and 7-day easy exchanges.",
 };
 
 export default function TermsAndConditionsPage() {
@@ -164,7 +164,7 @@ export default function TermsAndConditionsPage() {
             7. Contact Information
           </h2>
           <p className="text-sm text-zinc-600">
-            <strong>adaredi.com</strong> — Kadawatha, Sri Lanka
+            <strong>adaredi.com</strong>, Kadawatha, Sri Lanka
             <br />
             Email:{" "}
             <a

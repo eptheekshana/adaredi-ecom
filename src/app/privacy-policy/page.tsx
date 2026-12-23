@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy — adaredi.com",
+  title: "Privacy Policy | adaredi.com",
   description:
     "How adaredi.com collects, protects, and uses your personal information across Sri Lanka orders, payments, and customer support.",
 };
@@ -137,7 +137,7 @@ export default function PrivacyPolicyPage() {
             6. Contact Us About Privacy
           </h2>
           <p className="text-sm text-zinc-600">
-            <strong>adaredi.com</strong> — Kadawatha, Sri Lanka
+            <strong>adaredi.com</strong>, Kadawatha, Sri Lanka
             <br />
             Email:{" "}
             <a

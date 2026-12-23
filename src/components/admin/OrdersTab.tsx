@@ -48,10 +48,10 @@ const ALL_STATUSES: OrderStatus[] = [
 ];
 
 const TRACKING_PRESETS = [
-  "Order confirmed — Queued for Kadawatha packing.",
-  "Packed & quality checked — Awaiting courier pickup.",
-  "Dispatched via Colombo Express — Arriving within 1–2 working days.",
-  "Dispatched via Islandwide Courier — Arriving within 2–4 working days.",
+  "Order confirmed. Queued for Kadawatha packing.",
+  "Packed & quality checked. Awaiting courier pickup.",
+  "Dispatched via Colombo Express. Arriving within 1-2 working days.",
+  "Dispatched via Islandwide Courier. Arriving within 2-4 working days.",
   "Delivered & signed by recipient.",
 ];
 
@@ -474,7 +474,7 @@ export function OrdersTab({ orders, onUpdateOrder }: OrdersTabProps) {
                           {item.productName}
                         </Link>{" "}
                         ({formatVariantLabel(item.size, item.sheetStyle)}) ×{" "}
-                        {item.quantity} —{" "}
+                        {item.quantity} -{" "}
                         <strong className="text-ink">
                           {formatLKR(item.lineTotal)}
                         </strong>

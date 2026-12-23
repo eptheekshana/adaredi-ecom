@@ -180,6 +180,7 @@ export function ProductDetailClient({
     product.fabricTier === "fully-cotton"
       ? FULLY_COTTON_SPEC
       : TWILL_COTTON_SPEC;
+  const isProductOutOfStock = product.variants.every((v) => v.stock <= 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
@@ -214,14 +215,21 @@ export function ProductDetailClient({
             <img
               src={product.images[activeImage] || product.images[0]}
               alt={`${product.name} - ${VIEW_LABELS[activeImage] || "View"}`}
-              className="w-full h-full object-cover"
+              className={`w-full h-full object-cover ${
+                isProductOutOfStock ? "opacity-75 grayscale-[20%]" : ""
+              }`}
             />
-            {product.badges.length > 0 && (
-              <div className="absolute top-4 left-4 flex gap-2">
+            {(isProductOutOfStock || product.badges.length > 0) && (
+              <div className="absolute top-4 left-4 flex flex-wrap gap-2">
+                {isProductOutOfStock && (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-600 text-white shadow-sm">
+                    Out of Stock
+                  </span>
+                )}
                 {product.badges.map((b) => (
                   <span
                     key={b}
-                    className="px-3 py-1 rounded-full text-xs font-semibold bg-cream/95 text-ink border border-sand shadow-xs"
+                    className="px-3 py-1 rounded-full text-xs font-semibold bg-cream/95 text-ink border border-sand shadow-sm"
                   >
                     {b}
                   </span>
@@ -308,7 +316,13 @@ export function ProductDetailClient({
                     </>
                   )}
               </div>
-              <span className="text-xs font-medium text-sage-dark">
+              <span
+                className={`text-xs font-semibold ${
+                  selectedVariant.stock > 0
+                    ? "text-sage-dark"
+                    : "text-rose-700"
+                }`}
+              >
                 {formatVariantLabel(
                   selectedVariant.size,
                   selectedVariant.sheetStyle
@@ -316,7 +330,7 @@ export function ProductDetailClient({
                 •{" "}
                 {selectedVariant.stock > 0
                   ? `${selectedVariant.stock} in stock`
-                  : "Sold out"}
+                  : "Out of stock"}
               </span>
             </div>
 
@@ -342,7 +356,7 @@ export function ProductDetailClient({
                 selectedVariant.compareAtPrice > selectedVariant.price && (
                   <span className="w-full text-[11px] text-zinc-500">
                     Regular price ({formatLKR(selectedVariant.compareAtPrice)})
-                    applies — Rs. 100 discount is excluded for Mintpay &amp; Koko.
+                    applies. Rs. 100 discount is excluded for Mintpay &amp; Koko.
                   </span>
                 )}
             </div>
@@ -483,7 +497,7 @@ export function ProductDetailClient({
             <div className="p-3.5 rounded-2xl bg-sage-light/60 border border-sage/25 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-ink">
-                  Add Extra Matching Pillow Cases —{" "}
+                  Add Extra Matching Pillow Cases:{" "}
                   <span className="text-sage-dark">
                     {formatLKR(EXTRA_PILLOWCASE_PRICE)} (Each)
                   </span>
@@ -548,7 +562,7 @@ export function ProductDetailClient({
             >
               <ShoppingBag className="w-4 h-4" />
               {selectedVariant.stock > 0
-                ? `Add to Bag — ${formatLKR(totalActionPrice)}`
+                ? `Add to Bag - ${formatLKR(totalActionPrice)}`
                 : "Out of Stock"}
             </button>
 
@@ -869,7 +883,7 @@ export function ProductDetailClient({
             </div>
             <div className="pt-2 border-t border-sand flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-ink">
-                Extra Pillow Case — {formatLKR(EXTRA_PILLOWCASE_PRICE)} (Each)
+                Extra Pillow Case: {formatLKR(EXTRA_PILLOWCASE_PRICE)} (Each)
               </span>
               <Link
                 href="/size-guide"

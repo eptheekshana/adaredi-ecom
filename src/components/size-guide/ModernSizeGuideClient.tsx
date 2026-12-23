@@ -51,7 +51,7 @@ export function ModernSizeGuideClient() {
             Find your exact fit &amp; price.
           </h1>
           <p className="text-sm sm:text-base text-zinc-500">
-            Every Adaredi set — from Single (6×3 ft) to Super King (6×7 ft) —
+            Every Adaredi set, from Single (6×3 ft) to Super King (6×7 ft),
             includes{" "}
             <strong className="text-zinc-900">
               1 Bedsheet &amp; 2 Matching Pillow Cases
@@ -258,7 +258,7 @@ export function ModernSizeGuideClient() {
                   100&quot; Sheet Length • Pure Breathable Weave
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-950">
-                  100% Fully Cotton Collection — Official Chart
+                  100% Fully Cotton Collection: Official Chart
                 </h2>
               </div>
               <Link
@@ -341,7 +341,7 @@ export function ModernSizeGuideClient() {
                   90&quot; Sheet Length • Rs. 100 Discount Applied on Every Set
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-950">
-                  Twill Cotton Collection — Special Discount Price List
+                  Twill Cotton Collection: Special Discount Price List
                 </h2>
               </div>
               <Link
@@ -416,7 +416,7 @@ export function ModernSizeGuideClient() {
               <div className="px-6 py-4 bg-emerald-50/70 border-t border-emerald-100 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="inline-flex items-center gap-2 font-bold text-zinc-950">
                   <Sparkles className="w-4 h-4 text-emerald-700" />
-                  Extra Matching Pillow Case — {formatLKR(EXTRA_PILLOWCASE_PRICE)}{" "}
+                  Extra Matching Pillow Case: {formatLKR(EXTRA_PILLOWCASE_PRICE)}{" "}
                   (Each)
                 </span>
                 <Link
