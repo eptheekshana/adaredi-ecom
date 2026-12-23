@@ -20,6 +20,7 @@ export interface CartLineItem {
   sheetStyle?: SheetStyle;
   sku: string;
   unitPrice: number;
+  regularUnitPrice?: number;
   maxStock: number;
   quantity: number;
 }

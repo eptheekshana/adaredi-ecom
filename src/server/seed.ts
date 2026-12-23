@@ -1049,41 +1049,45 @@ export function createSeedData(): StoreData {
     },
   ];
 
-  const adminPw = hashPassword("Admin@123");
-  const custPw = hashPassword("Customer@123");
+  const isTestEnv = Boolean(process.env.ADAREDI_DB_PATH);
+  const adminPw = isTestEnv ? hashPassword("Admin@123") : null;
+  const custPw = isTestEnv ? hashPassword("Customer@123") : null;
 
   return {
     collections,
     products,
     reviews,
     promoCodes: [],
-    users: [
-      {
-        id: "usr-admin",
-        name: "Adaredi Store Admin",
-        email: "admin@adaredi.com",
-        phone: "+94 77 123 4567",
-        role: "admin",
-        passwordHash: adminPw.hash,
-        passwordSalt: adminPw.salt,
-        createdAt: "2026-10-01T08:00:00.000Z",
-      },
-      {
-        id: "usr-customer",
-        name: "Nethmi Perera",
-        email: "customer@adaredi.com",
-        phone: "+94 77 890 1234",
-        role: "customer",
-        passwordHash: custPw.hash,
-        passwordSalt: custPw.salt,
-        createdAt: "2026-10-15T10:00:00.000Z",
-      },
-    ],
+    users:
+      isTestEnv && adminPw && custPw
+        ? [
+            {
+              id: "usr-admin",
+              name: "Adaredi Store Admin",
+              email: "admin@adaredi.com",
+              phone: "+94 77 123 4567",
+              role: "admin",
+              passwordHash: adminPw.hash,
+              passwordSalt: adminPw.salt,
+              createdAt: "2026-10-01T08:00:00.000Z",
+            },
+            {
+              id: "usr-customer",
+              name: "Nethmi Perera",
+              email: "customer@adaredi.com",
+              phone: "+94 77 890 1234",
+              role: "customer",
+              passwordHash: custPw.hash,
+              passwordSalt: custPw.salt,
+              createdAt: "2026-10-15T10:00:00.000Z",
+            },
+          ]
+        : [],
     orders: [
       {
         id: "ord-1001",
         orderNumber: "ADR-20261206-1001",
-        userId: "usr-customer",
+        ...(isTestEnv ? { userId: "usr-customer" } : {}),
         items: [
           {
             productId: "prod-real-1",

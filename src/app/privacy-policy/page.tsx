@@ -141,10 +141,10 @@ export default function PrivacyPolicyPage() {
             <br />
             Email:{" "}
             <a
-              href="mailto:hello@adaredi.com"
+              href="mailto:info@adaredi.com"
               className="text-emerald-800 font-semibold underline"
             >
-              hello@adaredi.com
+              info@adaredi.com
             </a>{" "}
             • Hotline / WhatsApp: <strong>078 95 45 620</strong>
           </p>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { calculateShippingFee } from "@/lib/commerce";
+import { calculateShippingFee, isBnplPayment } from "@/lib/commerce";
 import { getCurrentUser } from "@/server/auth";
 import { mutateStore, readStore } from "@/server/db";
 import { sendOrderPlacedEmails } from "@/server/email";
@@ -97,6 +97,16 @@ export async function POST(req: NextRequest) {
           );
         }
 
+        const bnplNoDiscount = isBnplPayment(parsed.paymentMethod);
+        const effectiveUnitPrice =
+          bnplNoDiscount &&
+          product.fabricTier === "twill-cotton" &&
+          !product.isAccessory &&
+          variant.compareAtPrice &&
+          variant.compareAtPrice > variant.price
+            ? variant.compareAtPrice
+            : variant.price;
+
         variantMutations.push({ stockRef: variant, qty: reqItem.quantity });
         resolvedItems.push({
           productId: product.id,
@@ -107,9 +117,9 @@ export async function POST(req: NextRequest) {
           size: variant.size,
           sheetStyle: variant.sheetStyle,
           sku: variant.sku,
-          unitPrice: variant.price,
+          unitPrice: effectiveUnitPrice,
           quantity: reqItem.quantity,
-          lineTotal: variant.price * reqItem.quantity,
+          lineTotal: effectiveUnitPrice * reqItem.quantity,
         });
       }
 
@@ -119,7 +129,11 @@ export async function POST(req: NextRequest) {
       let freeShippingPromo = false;
       let appliedPromo: string | undefined;
 
-      if (parsed.promoCode && parsed.promoCode.trim()) {
+      if (
+        parsed.promoCode &&
+        parsed.promoCode.trim() &&
+        !isBnplPayment(parsed.paymentMethod)
+      ) {
         const promoEval = evaluatePromoCode(
           store.promoCodes,
           parsed.promoCode,

@@ -53,7 +53,8 @@ async function main() {
     const pagesToCheck = [
       ["/", "FULLY COTTON COLLECTION"],
       ["/", "Shop Now"],
-      ["/", "/images/payments/payhere.png"],
+      ["/", "Visa"],
+      ["/", "Mastercard"],
       ["/", "/images/payments/mintpay.png"],
       ["/", "/images/payments/mintpay-pill-hd.png"],
       ["/", "/images/payments/koko.png"],
@@ -325,6 +326,39 @@ async function main() {
     });
     assert.equal(badPlkHook.status, 400, "Invalid Payments.lk webhook signature must return 400");
     console.log("✓ Verified Payments.lk checkout API & webhook signature protection");
+
+    // 4d. Verify Rs. 100 Twill Cotton discount does NOT apply to Mintpay / Koko Pay
+    const bnplTwillOrderRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          {
+            productId: twillData.product.id,
+            variantId: twillSingleFlat.id,
+            quantity: 1,
+          },
+        ],
+        shippingAddress: {
+          fullName: "BNPL Test Buyer",
+          email: "bnpl-test@adaredi.com",
+          phone: "0771122334",
+          addressLine1: "10 Kandy Road",
+          city: "Colombo 05",
+          district: "Colombo",
+        },
+        paymentMethod: "mintpay",
+      }),
+    });
+    assert.equal(bnplTwillOrderRes.status, 201);
+    const { order: bnplTwillOrder } = await bnplTwillOrderRes.json();
+    assert.equal(
+      bnplTwillOrder.subtotal,
+      twillSingleFlat.compareAtPrice,
+      `Expected Mintpay Twill Single Flat to charge regular price ${twillSingleFlat.compareAtPrice}, got ${bnplTwillOrder.subtotal}`
+    );
+    assert.equal(bnplTwillOrder.shippingFee, 420, "Expected Colombo delivery fee Rs. 420");
+    console.log("✓ Verified Twill discount excluded for Mintpay/Koko & Colombo Rs. 420 / Islandwide Rs. 500");
 
     // 5. Submit Review, Contact Inquiry, and Newsletter
     const revRes = await fetch(

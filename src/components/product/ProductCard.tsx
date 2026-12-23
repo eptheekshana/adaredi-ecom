@@ -61,6 +61,7 @@ export function ProductCard({ product }: { product: Product }) {
       sheetStyle: defaultVariant.sheetStyle,
       sku: defaultVariant.sku,
       unitPrice: defaultVariant.price,
+      regularUnitPrice: defaultVariant.compareAtPrice,
       maxStock: defaultVariant.stock,
     });
   }
@@ -192,7 +193,11 @@ export function ProductCard({ product }: { product: Product }) {
               <span>
                 3 ×{" "}
                 <strong className="font-bold text-zinc-800">
-                  {formatLKR(getThreeInstallments(minPrice)[0])}
+                  {formatLKR(
+                    getThreeInstallments(
+                      compareAt && compareAt > minPrice ? compareAt : minPrice
+                    )[0]
+                  )}
                 </strong>{" "}
                 with
               </span>

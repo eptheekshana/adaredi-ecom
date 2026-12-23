@@ -6,9 +6,9 @@ import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
   KokoLogo,
+  MastercardLogo,
   MintpayLogo,
-  PayHereLogo,
-  PaymentsLkLogo,
+  VisaLogo,
 } from "@/components/payments/PaymentLogos";
 
 export function Footer() {
@@ -103,11 +103,11 @@ export function Footer() {
               </p>
               <p className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>078 95 45 620 (Call / WhatsApp) • Mon–Sat 9am–6:30pm</span>
+                <span>078 95 45 620 (WhatsApp)</span>
               </p>
               <p className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>hello@adaredi.com</span>
+                <span>info@adaredi.com</span>
               </p>
             </div>
           </div>
@@ -240,7 +240,9 @@ export function Footer() {
 
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <p>© {new Date().getFullYear()} Adaredi (adaredi.com). Crafted for Sri Lanka.</p>
+            <p>
+              © {new Date().getFullYear()} Adaredi.com, Crafted for Sri Lanka.{" "}
+            </p>
             <div className="flex items-center gap-3 text-zinc-400">
               <Link href="/contact" className="hover:text-white transition">
                 Contact Us
@@ -255,21 +257,33 @@ export function Footer() {
                 Terms &amp; Conditions
               </Link>
             </div>
+            <p className="w-full pt-2 text-zinc-500">
+              Designed and Developed by{" "}
+              <a
+                href="https://encrypz.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-zinc-300 hover:text-white font-semibold underline underline-offset-2 transition"
+              >
+                Encrypz
+              </a>
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <PayHereLogo size="sm" variant="card" />
-            <PaymentsLkLogo size="sm" variant="card" />
-            <MintpayLogo size="sm" variant="card" />
-            <KokoLogo size="sm" variant="card" />
-            <span className="px-3 py-1 rounded-full bg-zinc-900 border border-white/10 text-zinc-300">
-              Cash on Delivery
-            </span>
-            <span className="px-3 py-1 rounded-full bg-zinc-900 border border-white/10 text-zinc-300">
-              Visa / Mastercard
-            </span>
-            <span className="px-3 py-1 rounded-full bg-zinc-900 border border-white/10 text-zinc-300">
-              CEFTS Bank Transfer
-            </span>
+          <div className="flex flex-col items-center sm:items-end gap-2">
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2">
+              <VisaLogo />
+              <MastercardLogo />
+              <MintpayLogo size="sm" variant="card" />
+              <KokoLogo size="sm" variant="card" />
+            </div>
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2">
+              <span className="px-3 py-1 rounded-full bg-zinc-900 border border-white/10 text-zinc-300">
+                Cash on Delivery
+              </span>
+              <span className="px-3 py-1 rounded-full bg-zinc-900 border border-white/10 text-zinc-300">
+                CEFTS Bank Transfer
+              </span>
+            </div>
           </div>
         </div>
       </div>

@@ -3,7 +3,7 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { KeyRound, UserCheck } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import type { PublicUser } from "@/server/types";
 
@@ -56,26 +56,8 @@ function LoginInner() {
             Welcome Back
           </h1>
           <p className="text-xs sm:text-sm text-muted">
-            Sign in to view your Sri Lanka orders or manage the store.
+            Sign in to view your Sri Lanka orders and account details.
           </p>
-        </div>
-
-        {/* Quick Customer Demo Fill */}
-        <div className="p-3.5 rounded-2xl bg-oat border border-sand space-y-2">
-          <p className="text-[11px] uppercase tracking-wider font-semibold text-muted">
-            Quick Customer Demo
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setEmail("customer@adaredi.com");
-              setPassword("Customer@123");
-            }}
-            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white border border-sand text-xs font-semibold text-ink hover:border-sage transition"
-          >
-            <UserCheck className="w-3.5 h-3.5 text-sage-dark" />
-            Fill Demo Customer Account
-          </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

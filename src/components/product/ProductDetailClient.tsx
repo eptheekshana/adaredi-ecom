@@ -106,6 +106,7 @@ export function ProductDetailClient({
         sheetStyle: selectedVariant.sheetStyle,
         sku: selectedVariant.sku,
         unitPrice: selectedVariant.price,
+        regularUnitPrice: selectedVariant.compareAtPrice,
         maxStock: selectedVariant.stock,
       },
       quantity
@@ -323,13 +324,27 @@ export function ProductDetailClient({
               <span>
                 or 3 ×{" "}
                 <strong className="text-zinc-950 font-bold">
-                  {formatLKR(getThreeInstallments(selectedVariant.price)[0])}
+                  {formatLKR(
+                    getThreeInstallments(
+                      selectedVariant.compareAtPrice &&
+                        selectedVariant.compareAtPrice > selectedVariant.price
+                        ? selectedVariant.compareAtPrice
+                        : selectedVariant.price
+                    )[0]
+                  )}
                 </strong>{" "}
                 (0% interest) with
               </span>
               <MintpayLogo size="sm" />
               <span className="text-zinc-400">or</span>
               <KokoLogo size="sm" />
+              {selectedVariant.compareAtPrice &&
+                selectedVariant.compareAtPrice > selectedVariant.price && (
+                  <span className="w-full text-[11px] text-zinc-500">
+                    Regular price ({formatLKR(selectedVariant.compareAtPrice)})
+                    applies — Rs. 100 discount is excluded for Mintpay &amp; Koko.
+                  </span>
+                )}
             </div>
           </div>
 

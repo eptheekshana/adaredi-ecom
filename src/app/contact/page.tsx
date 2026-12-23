@@ -186,7 +186,7 @@ export default function ContactPage() {
                 <Mail className="w-5 h-5 text-sage-dark shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold text-ink">Email</p>
-                  <p className="text-muted">hello@adaredi.com</p>
+                  <p className="text-muted">info@adaredi.com</p>
                 </div>
               </div>
 

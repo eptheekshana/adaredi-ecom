@@ -255,3 +255,29 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   bank_transfer: "Direct Bank Transfer",
   card: "Visa / Mastercard Online",
 };
+
+export function isBnplPayment(method: string): boolean {
+  return method === "mintpay" || method === "koko";
+}
+
+/**
+ * Returns the undiscounted (regular) unit price for a cart line item.
+ * Discounts (such as the Rs. 100 Twill Cotton discount) do not apply to Mintpay & Koko Pay.
+ */
+export function getRegularUnitPrice(item: {
+  unitPrice: number;
+  regularUnitPrice?: number;
+  sku?: string;
+  productSlug?: string;
+}): number {
+  if (item.regularUnitPrice && item.regularUnitPrice > item.unitPrice) {
+    return item.regularUnitPrice;
+  }
+  // Fallback for items already stored in a visitor's cart before regularUnitPrice was added
+  const sku = (item.sku || "").toUpperCase();
+  const slug = (item.productSlug || "").toLowerCase();
+  const isTwillSet =
+    sku.startsWith("ADR-TC") ||
+    (slug.startsWith("twill-") && slug !== EXTRA_PILLOWCASE_SLUG);
+  return isTwillSet ? item.unitPrice + 100 : item.unitPrice;
+}

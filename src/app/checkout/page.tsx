@@ -23,7 +23,9 @@ import {
   calculateShippingFee,
   formatLKR,
   formatVariantLabel,
+  getRegularUnitPrice,
   getThreeInstallments,
+  isBnplPayment,
   SRI_LANKA_DISTRICTS,
 } from "@/lib/commerce";
 import type { Order, PaymentMethod } from "@/server/types";
@@ -54,9 +56,18 @@ export default function CheckoutPage() {
     }
   }, [user]);
 
-  const shipping = calculateShippingFee(district, subtotal, false);
-  const total = subtotal + shipping.fee;
-  const installments = getThreeInstallments(total);
+  const bnplSelected = isBnplPayment(paymentMethod);
+  const regularSubtotal = items.reduce(
+    (sum, item) => sum + getRegularUnitPrice(item) * item.quantity,
+    0
+  );
+  const discountExcluded = Math.max(0, regularSubtotal - subtotal);
+  const effectiveSubtotal = bnplSelected ? regularSubtotal : subtotal;
+  const shipping = calculateShippingFee(district, effectiveSubtotal, false);
+  const total = effectiveSubtotal + shipping.fee;
+  const regularShipping = calculateShippingFee(district, regularSubtotal, false);
+  const bnplTotal = regularSubtotal + regularShipping.fee;
+  const installments = getThreeInstallments(bnplTotal);
 
   async function handlePlaceOrder(e: React.FormEvent) {
     e.preventDefault();
@@ -566,6 +577,13 @@ export default function CheckoutPage() {
                         <KokoLogo size="sm" />
                       )}
                     </div>
+                    {discountExcluded > 0 && (
+                      <p className="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                        Discounts do not apply for Mintpay &amp; Koko Pay. Regular
+                        price (+{formatLKR(discountExcluded)}) is used for your
+                        installment total.
+                      </p>
+                    )}
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2.5 rounded-xl bg-white border border-zinc-200">
                         <span className="text-[10px] text-zinc-500 block">
@@ -667,25 +685,41 @@ export default function CheckoutPage() {
                         </div>
                       </div>
                       <span className="font-semibold text-ink shrink-0">
-                        {formatLKR(item.unitPrice * item.quantity)}
+                        {formatLKR(
+                          (bnplSelected
+                            ? getRegularUnitPrice(item)
+                            : item.unitPrice) * item.quantity
+                        )}
                       </span>
                     </div>
                   ))}
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-xs text-emerald-950 flex items-start gap-2">
-                  <Sparkles className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Rs. 100 Special Discount</strong> is automatically
-                    included on all Twill Cotton sets.
-                  </span>
-                </div>
+                {bnplSelected ? (
+                  <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/90 text-xs text-amber-950 flex items-start gap-2">
+                    <Sparkles className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Regular Price Applied:</strong> Discounts (including
+                      the Rs. 100 Twill Cotton discount) do not apply for Mintpay
+                      &amp; Koko Pay orders.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-xs text-emerald-950 flex items-start gap-2">
+                    <Sparkles className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Rs. 100 Special Discount</strong> is automatically
+                      included on all Twill Cotton sets (excluded for Mintpay
+                      &amp; Koko).
+                    </span>
+                  </div>
+                )}
 
                 <div className="space-y-2 pt-3 border-t border-sand text-sm">
                   <div className="flex justify-between text-muted">
                     <span>Subtotal</span>
                     <span className="text-ink font-medium">
-                      {formatLKR(subtotal)}
+                      {formatLKR(effectiveSubtotal)}
                     </span>
                   </div>
                   <div className="flex justify-between text-muted">
