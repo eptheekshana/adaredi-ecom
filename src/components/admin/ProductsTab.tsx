@@ -1,17 +1,22 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
   Boxes,
   Edit3,
+  ImagePlus,
+  Loader2,
   Plus,
   Save,
   Search,
   Sparkles,
   Star,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -40,6 +45,7 @@ interface ProductsTabProps {
     payload: Record<string, unknown>
   ) => Promise<boolean>;
   onDeleteProduct: (slug: string, name: string) => Promise<boolean>;
+  onNotify: (message: string, type?: "success" | "error" | "info") => void;
 }
 
 const BED_SIZES: BedSize[] = [
@@ -129,7 +135,7 @@ interface ProductFormState {
   colorName: string;
   colorHex: string;
   badgesText: string;
-  imagesText: string;
+  images: string[];
   featured: boolean;
   bestseller: boolean;
   variants: ProductVariant[];
@@ -148,7 +154,7 @@ function makeEmptyForm(defaultCollection: string): ProductFormState {
     colorName: "Ivory Sage",
     colorHex: "#5F7161",
     badgesText: "New Arrival",
-    imagesText: "/images/products/twill-studio/twill-1016.jpg",
+    images: [],
     featured: true,
     bestseller: false,
     variants: buildOfficialPresetVariants("NEW", "twill-cotton", 15),
@@ -168,7 +174,7 @@ function productToForm(p: Product): ProductFormState {
     colorName: p.colorName,
     colorHex: p.colorHex,
     badgesText: p.badges.join(", "),
-    imagesText: p.images.join("\n"),
+    images: [...p.images],
     featured: p.featured,
     bestseller: p.bestseller,
     variants: p.variants.map((v) => ({ ...v })),
@@ -181,6 +187,7 @@ export function ProductsTab({
   onCreateProduct,
   onUpdateProduct,
   onDeleteProduct,
+  onNotify,
 }: ProductsTabProps) {
   const [search, setSearch] = useState("");
   const [collectionFilter, setCollectionFilter] = useState("all");
@@ -199,6 +206,10 @@ export function ProductsTab({
     makeEmptyForm(collections[0]?.slug || "twill-cotton")
   );
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [manualImageUrl, setManualImageUrl] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -232,12 +243,14 @@ export function ProductsTab({
 
   function openCreateModal() {
     setEditingSlug(null);
+    setManualImageUrl("");
     setForm(makeEmptyForm(collections[0]?.slug || "twill-cotton"));
     setModalMode("create");
   }
 
   function openEditModal(p: Product) {
     setEditingSlug(p.slug);
+    setManualImageUrl("");
     setForm(productToForm(p));
     setModalMode("edit");
   }
@@ -245,6 +258,91 @@ export function ProductsTab({
   function closeModal() {
     setModalMode(null);
     setEditingSlug(null);
+    setManualImageUrl("");
+    setDragActive(false);
+  }
+
+  async function handleUploadFiles(fileList: FileList | File[]) {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    setUploadingImages(true);
+    try {
+      const formData = new FormData();
+      for (const file of files) {
+        formData.append("files", file);
+      }
+
+      const res = await fetch("/api/admin/uploads", {
+        method: "POST",
+        body: formData,
+      });
+
+      const json = (await res.json().catch(() => ({}))) as {
+        urls?: string[];
+        error?: string;
+      };
+
+      if (!res.ok || !json.urls) {
+        onNotify(json.error || "Failed to upload photo(s).", "error");
+        return;
+      }
+
+      setForm((prev) => ({
+        ...prev,
+        images: [...prev.images, ...json.urls!],
+      }));
+      onNotify(
+        `Uploaded ${json.urls.length} ${json.urls.length === 1 ? "photo" : "photos"}`
+      );
+    } catch {
+      onNotify("Network error while uploading photo(s).", "error");
+    } finally {
+      setUploadingImages(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }
+
+  function handleAddManualUrl() {
+    const trimmed = manualImageUrl.trim();
+    if (!trimmed) return;
+    if (
+      !trimmed.startsWith("/") &&
+      !trimmed.startsWith("http://") &&
+      !trimmed.startsWith("https://")
+    ) {
+      onNotify(
+        "Image URL must start with /, http://, or https://",
+        "error"
+      );
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.includes(trimmed)
+        ? prev.images
+        : [...prev.images, trimmed],
+    }));
+    setManualImageUrl("");
+  }
+
+  function handleRemoveImage(idx: number) {
+    setForm((prev) => ({
+      ...prev,
+      images: prev.images.filter((_, i) => i !== idx),
+    }));
+  }
+
+  function handleMoveImage(idx: number, direction: -1 | 1) {
+    setForm((prev) => {
+      const target = idx + direction;
+      if (target < 0 || target >= prev.images.length) return prev;
+      const next = [...prev.images];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, images: next };
+    });
   }
 
   function updateVariantField(
@@ -296,10 +394,7 @@ export function ProductsTab({
     e.preventDefault();
     setSubmitting(true);
     try {
-      const images = form.imagesText
-        .split(/\n|,/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const images = form.images.map((s) => s.trim()).filter(Boolean);
       const badges = form.badgesText
         .split(",")
         .map((s) => s.trim())
@@ -930,22 +1025,168 @@ export function ProductsTab({
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-muted mb-1">
-                    Image URLs (one per line)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={form.imagesText}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        imagesText: e.target.value,
-                      }))
-                    }
-                    placeholder="/images/products/twill-studio/twill-1016.jpg"
-                    className="w-full rounded-xl border border-sand px-3.5 py-2 text-xs font-mono"
-                  />
+                <div className="sm:col-span-2 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-muted">
+                      Product Photos ({form.images.length})
+                    </label>
+                    <span className="text-[11px] text-muted">
+                      JPG, PNG, WebP, GIF, AVIF • Max 8 MB each • First photo is
+                      cover
+                    </span>
+                  </div>
+
+                  {/* Drag & Drop Upload Zone */}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragActive(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      setDragActive(false);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragActive(false);
+                      if (e.dataTransfer.files?.length) {
+                        void handleUploadFiles(e.dataTransfer.files);
+                      }
+                    }}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`rounded-2xl border-2 border-dashed p-5 text-center cursor-pointer transition ${
+                      dragActive
+                        ? "border-sage bg-sage-light/60"
+                        : "border-sand bg-oat/40 hover:border-sage/70 hover:bg-oat/70"
+                    }`}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                      onChange={(e) => {
+                        if (e.target.files?.length) {
+                          void handleUploadFiles(e.target.files);
+                        }
+                      }}
+                      className="hidden"
+                    />
+                    <div className="flex flex-col items-center gap-1.5">
+                      {uploadingImages ? (
+                        <>
+                          <Loader2 className="w-6 h-6 text-sage-dark animate-spin" />
+                          <p className="text-xs font-semibold text-ink">
+                            Uploading photos...
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <div className="w-10 h-10 rounded-full bg-white border border-sand flex items-center justify-center text-sage-dark shadow-sm">
+                            <Upload className="w-4 h-4" />
+                          </div>
+                          <p className="text-xs font-semibold text-ink">
+                            Click to upload photos or drag &amp; drop here
+                          </p>
+                          <p className="text-[11px] text-muted">
+                            You can select multiple photos at once
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Uploaded / Current Photo Thumbnails */}
+                  {form.images.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {form.images.map((url, idx) => (
+                        <div
+                          key={`${url}-${idx}`}
+                          className="group relative rounded-2xl border border-sand bg-oat/40 overflow-hidden"
+                        >
+                          <div className="aspect-square bg-oat">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`Product photo ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+
+                          {idx === 0 && (
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-ink/85 text-cream text-[10px] font-semibold">
+                              Cover
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/95 text-ink hover:bg-rose-600 hover:text-white flex items-center justify-center shadow-sm transition"
+                            title="Remove photo"
+                            aria-label={`Remove photo ${idx + 1}`}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+
+                          <div className="flex items-center justify-between px-2 py-1.5 bg-white border-t border-sand text-[11px]">
+                            <span className="text-muted font-medium">
+                              #{idx + 1}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveImage(idx, -1)}
+                                className="p-1 rounded hover:bg-oat text-ink disabled:opacity-30"
+                                title="Move left"
+                                aria-label="Move photo left"
+                              >
+                                <ArrowLeft className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === form.images.length - 1}
+                                onClick={() => handleMoveImage(idx, 1)}
+                                className="p-1 rounded hover:bg-oat text-ink disabled:opacity-30"
+                                title="Move right"
+                                aria-label="Move photo right"
+                              >
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Optional Manual Image URL Input */}
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <ImagePlus className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={manualImageUrl}
+                        onChange={(e) => setManualImageUrl(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddManualUrl();
+                          }
+                        }}
+                        placeholder="Or paste an image URL (/images/... or https://...)"
+                        className="w-full rounded-xl border border-sand pl-9 pr-3 py-2 text-xs font-mono text-ink"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddManualUrl}
+                      className="rounded-xl border border-sand bg-oat px-3.5 py-2 text-xs font-semibold text-ink hover:border-ink transition"
+                    >
+                      Add URL
+                    </button>
+                  </div>
                 </div>
 
                 <div className="sm:col-span-2 flex flex-wrap items-center gap-6">
@@ -1171,14 +1412,16 @@ export function ProductsTab({
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploadingImages}
                   className="rounded-full bg-ink text-cream px-7 py-2.5 text-xs font-semibold hover:bg-sage-dark transition disabled:opacity-50"
                 >
-                  {submitting
-                    ? "Saving..."
-                    : modalMode === "edit"
-                      ? "Save Changes"
-                      : "Publish Product"}
+                  {uploadingImages
+                    ? "Uploading Photos..."
+                    : submitting
+                      ? "Saving..."
+                      : modalMode === "edit"
+                        ? "Save Changes"
+                        : "Publish Product"}
                 </button>
               </div>
             </form>

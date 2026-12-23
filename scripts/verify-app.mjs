@@ -587,6 +587,66 @@ async function main() {
     });
     assert.equal(delRevRes.status, 200);
 
+    // Verify photo upload security (unauthenticated rejected, invalid bytes rejected, valid PNG uploaded & served)
+    const fakePng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64"
+    );
+
+    const unauthUploadForm = new FormData();
+    unauthUploadForm.append(
+      "files",
+      new Blob([fakePng], { type: "image/png" }),
+      "test.png"
+    );
+    const unauthUploadRes = await fetch(`${BASE}/api/admin/uploads`, {
+      method: "POST",
+      body: unauthUploadForm,
+    });
+    assert.equal(unauthUploadRes.status, 403, "Unauthenticated upload must return 403");
+
+    const badUploadForm = new FormData();
+    badUploadForm.append(
+      "files",
+      new Blob([Buffer.from("<svg><script>alert(1)</script></svg>")], {
+        type: "image/png",
+      }),
+      "evil.png"
+    );
+    const badUploadRes = await fetch(`${BASE}/api/admin/uploads`, {
+      method: "POST",
+      headers: { Cookie: cookieHeader },
+      body: badUploadForm,
+    });
+    assert.equal(badUploadRes.status, 400, "Non-raster/spoofed upload must return 400");
+
+    const validUploadForm = new FormData();
+    validUploadForm.append(
+      "files",
+      new Blob([fakePng], { type: "image/png" }),
+      "bedsheet.png"
+    );
+    const uploadRes = await fetch(`${BASE}/api/admin/uploads`, {
+      method: "POST",
+      headers: { Cookie: cookieHeader },
+      body: validUploadForm,
+    });
+    assert.equal(uploadRes.status, 201, "Valid admin photo upload must return 201");
+    const uploadJson = await uploadRes.json();
+    assert.ok(
+      Array.isArray(uploadJson.urls) &&
+        uploadJson.urls.length === 1 &&
+        uploadJson.urls[0].startsWith("/api/uploads/"),
+      "Expected uploaded photo URL"
+    );
+    const uploadedPhotoUrl = uploadJson.urls[0];
+
+    const servedPhotoRes = await fetch(`${BASE}${uploadedPhotoUrl}`);
+    assert.equal(servedPhotoRes.status, 200, "Uploaded photo must be served");
+    assert.equal(servedPhotoRes.headers.get("content-type"), "image/png");
+    const servedBytes = Buffer.from(await servedPhotoRes.arrayBuffer());
+    assert.equal(servedBytes.compare(fakePng), 0, "Served bytes must match uploaded PNG");
+
     const createProdRes = await fetch(`${BASE}/api/products`, {
       method: "POST",
       headers: {
@@ -600,6 +660,7 @@ async function main() {
         collectionSlug: "twill-cotton",
         fabric: "100% Twill Cotton",
         colorName: "Cinnamon",
+        images: [uploadedPhotoUrl],
         variants: [
           {
             size: "Double",
@@ -613,8 +674,9 @@ async function main() {
     });
     assert.equal(createProdRes.status, 201);
     const { product: createdProd } = await createProdRes.json();
+    assert.deepEqual(createdProd.images, [uploadedPhotoUrl]);
 
-    // Verify product edit PATCH
+    // Verify product edit PATCH (including updating images)
     const editProdRes = await fetch(`${BASE}/api/products/${createdProd.slug}`, {
       method: "PATCH",
       headers: {
@@ -623,6 +685,7 @@ async function main() {
       },
       body: JSON.stringify({
         featured: true,
+        images: [uploadedPhotoUrl, "/images/products/twill-studio/twill-1016.jpg"],
         variants: [
           {
             ...createdProd.variants[0],
@@ -634,6 +697,7 @@ async function main() {
     assert.equal(editProdRes.status, 200);
     const { product: editedProd } = await editProdRes.json();
     assert.equal(editedProd.variants[0].stock, 25);
+    assert.equal(editedProd.images.length, 2);
 
     const delProdRes = await fetch(`${BASE}/api/products/${createdProd.slug}`, {
       method: "DELETE",
@@ -651,6 +715,7 @@ async function main() {
     server.kill("SIGTERM");
     await sleep(300);
     await fs.rm(TMP_DB, { force: true });
+    await fs.rm("/tmp/adaredi-uploads", { recursive: true, force: true });
   }
 }
 

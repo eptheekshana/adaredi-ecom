@@ -546,6 +546,7 @@ export function AdminDashboardClient() {
           onCreateProduct={handleCreateProduct}
           onUpdateProduct={handleUpdateProduct}
           onDeleteProduct={handleDeleteProduct}
+          onNotify={showToast}
         />
       )}
 
