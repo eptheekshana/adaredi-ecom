@@ -154,6 +154,8 @@ export async function GET(req: NextRequest) {
   });
 }
 
+class ProductValidationError extends Error {}
+
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {
@@ -165,8 +167,19 @@ export async function POST(req: NextRequest) {
     const parsed = CreateProductSchema.parse(body);
 
     const created = await mutateStore((store) => {
+      if (!store.collections.some((c) => c.slug === parsed.collectionSlug)) {
+        throw new ProductValidationError(
+          `Unknown collection "${parsed.collectionSlug}".`
+        );
+      }
+
+      const existingSkus = new Set(
+        store.products.flatMap((p) => p.variants.map((v) => v.sku.toUpperCase()))
+      );
+      const batchSkus = new Set<string>();
+
       const baseSlug = parsed.slug ? slugify(parsed.slug) : slugify(parsed.name);
-      let finalSlug = baseSlug;
+      let finalSlug = baseSlug || `product-${Date.now()}`;
       let counter = 2;
       while (store.products.some((p) => p.slug === finalSlug)) {
         finalSlug = `${baseSlug}-${counter++}`;
@@ -178,30 +191,50 @@ export async function POST(req: NextRequest) {
         "/images/products/twill-originals/twill-1016-orig.png",
       ];
 
+      const cleanedImages = (parsed.images || [])
+        .map((img) => img.trim())
+        .filter(Boolean);
+
+      const normalizedVariants = parsed.variants.map((v, i) => {
+        let sku = v.sku.trim().toUpperCase();
+        if (existingSkus.has(sku) || batchSkus.has(sku)) {
+          let suffix = 2;
+          while (
+            existingSkus.has(`${sku}-${suffix}`) ||
+            batchSkus.has(`${sku}-${suffix}`)
+          ) {
+            suffix++;
+          }
+          sku = `${sku}-${suffix}`;
+        }
+        batchSkus.add(sku);
+        const sizeSlug = v.size.toLowerCase().replace(/\s+/g, "-");
+        const styleSlug = v.sheetStyle.toLowerCase().replace(/\s+/g, "-");
+        return {
+          ...v,
+          sku,
+          id: v.id || `${finalSlug}-${sizeSlug}-${styleSlug}-${i}`,
+        };
+      });
+
       const newProduct: Product = {
         id: `prod-${Date.now()}`,
         slug: finalSlug,
-        name: parsed.name,
-        subtitle: parsed.subtitle,
-        description: parsed.description,
+        name: parsed.name.trim(),
+        subtitle: parsed.subtitle.trim(),
+        description: parsed.description.trim(),
         collectionSlug: parsed.collectionSlug,
         fabricTier:
           parsed.collectionSlug === "fully-cotton"
             ? "fully-cotton"
             : parsed.fabricTier,
-        fabric: parsed.fabric,
+        fabric: parsed.fabric.trim(),
         threadCount: parsed.threadCount,
-        weave: parsed.weave,
-        colorName: parsed.colorName,
-        colorHex: parsed.colorHex,
-        images:
-          parsed.images && parsed.images.length > 0
-            ? parsed.images
-            : fallbackImages,
-        variants: parsed.variants.map((v, i) => ({
-          ...v,
-          id: v.id || `${finalSlug}-${v.size.toLowerCase()}-${i}`,
-        })),
+        weave: parsed.weave.trim(),
+        colorName: parsed.colorName.trim(),
+        colorHex: parsed.colorHex.trim() || "#5F7161",
+        images: cleanedImages.length > 0 ? cleanedImages : fallbackImages,
+        variants: normalizedVariants,
         whatsIncluded: parsed.whatsIncluded,
         careInstructions: parsed.careInstructions,
         badges: parsed.badges,
@@ -223,6 +256,9 @@ export async function POST(req: NextRequest) {
         { error: err.errors[0]?.message || "Invalid product payload." },
         { status: 400 }
       );
+    }
+    if (err instanceof ProductValidationError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
     }
     return NextResponse.json(
       { error: "Failed to create product." },

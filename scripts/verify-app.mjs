@@ -423,6 +423,13 @@ async function main() {
     assert.equal(dashRes.status, 200);
     const dashData = await dashRes.json();
     assert.ok(dashData.metrics.totalOrders >= 3);
+    assert.ok(dashData.analytics && dashData.analytics.ordersByStatus);
+    assert.ok(Array.isArray(dashData.collections) && dashData.collections.length > 0);
+    assert.ok(
+      Array.isArray(dashData.customers) &&
+        dashData.customers.every((c) => !("passwordHash" in c) && !("passwordSalt" in c)),
+      "Admin dashboard must never expose user password hashes"
+    );
 
     const patchOrderRes = await fetch(
       `${BASE}/api/orders/${order.orderNumber}`,
@@ -439,6 +446,146 @@ async function main() {
       }
     );
     assert.equal(patchOrderRes.status, 200);
+
+    // Verify cancelling order restores stock and reopening deducts it back
+    const beforeCancelProd = await (
+      await fetch(`${BASE}/api/products/ginkgo-leaf-pattern-striped-bedsheet-set`)
+    ).json();
+    const stockBeforeCancel = beforeCancelProd.product.variants.find(
+      (v) => v.size === "Queen" && v.sheetStyle === "Fitted Set"
+    ).stock;
+
+    const cancelOrderRes = await fetch(
+      `${BASE}/api/orders/${order.orderNumber}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: cookieHeader,
+        },
+        body: JSON.stringify({ status: "cancelled" }),
+      }
+    );
+    assert.equal(cancelOrderRes.status, 200);
+    const afterCancelProd = await (
+      await fetch(`${BASE}/api/products/ginkgo-leaf-pattern-striped-bedsheet-set`)
+    ).json();
+    const restoredQueen = afterCancelProd.product.variants.find(
+      (v) => v.size === "Queen" && v.sheetStyle === "Fitted Set"
+    );
+    assert.equal(
+      restoredQueen.stock,
+      stockBeforeCancel + 2,
+      "Cancelling an order must restore variant stock"
+    );
+
+    const reopenOrderRes = await fetch(
+      `${BASE}/api/orders/${order.orderNumber}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: cookieHeader,
+        },
+        body: JSON.stringify({ status: "confirmed" }),
+      }
+    );
+    assert.equal(reopenOrderRes.status, 200);
+    const afterReopenProd = await (
+      await fetch(`${BASE}/api/products/ginkgo-leaf-pattern-striped-bedsheet-set`)
+    ).json();
+    const reopenedQueen = afterReopenProd.product.variants.find(
+      (v) => v.size === "Queen" && v.sheetStyle === "Fitted Set"
+    );
+    assert.equal(
+      reopenedQueen.stock,
+      stockBeforeCancel,
+      "Reopening a cancelled order must re-deduct variant stock"
+    );
+
+    // Verify inquiry status PATCH & DELETE
+    const firstInquiry = dashData.inquiries[0];
+    assert.ok(firstInquiry, "Expected contact inquiry in dashboard");
+    const markReadRes = await fetch(
+      `${BASE}/api/admin/inquiries/${firstInquiry.id}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: cookieHeader,
+        },
+        body: JSON.stringify({ status: "read" }),
+      }
+    );
+    assert.equal(markReadRes.status, 200);
+    const delInqRes = await fetch(
+      `${BASE}/api/admin/inquiries/${firstInquiry.id}`,
+      {
+        method: "DELETE",
+        headers: { Cookie: cookieHeader },
+      }
+    );
+    assert.equal(delInqRes.status, 200);
+
+    // Verify promo code CRUD + validation
+    const createPromoRes = await fetch(`${BASE}/api/admin/promos`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        code: "ADMIN10",
+        description: "10% Admin Test Promo",
+        discountType: "percentage",
+        value: 10,
+        minSubtotal: 1000,
+        active: true,
+      }),
+    });
+    assert.equal(createPromoRes.status, 201);
+    const checkPromoRes = await fetch(`${BASE}/api/promo/validate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "ADMIN10", subtotal: 2000 }),
+    });
+    assert.equal(checkPromoRes.status, 200);
+    const checkPromoJson = await checkPromoRes.json();
+    assert.equal(checkPromoJson.discountAmount, 200);
+
+    const togglePromoRes = await fetch(`${BASE}/api/admin/promos/ADMIN10`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({ active: false }),
+    });
+    assert.equal(togglePromoRes.status, 200);
+
+    const delPromoRes = await fetch(`${BASE}/api/admin/promos/ADMIN10`, {
+      method: "DELETE",
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(delPromoRes.status, 200);
+
+    // Verify subscriber removal & review moderation
+    const delSubRes = await fetch(
+      `${BASE}/api/admin/subscribers?email=sleeper@example.lk`,
+      {
+        method: "DELETE",
+        headers: { Cookie: cookieHeader },
+      }
+    );
+    assert.equal(delSubRes.status, 200);
+
+    const revToDelete = dashData.reviews.find((r) => r.authorName === "Chathura P.");
+    assert.ok(revToDelete, "Expected test review in dashboard");
+    const delRevRes = await fetch(`${BASE}/api/admin/reviews/${revToDelete.id}`, {
+      method: "DELETE",
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(delRevRes.status, 200);
 
     const createProdRes = await fetch(`${BASE}/api/products`, {
       method: "POST",
@@ -467,12 +614,33 @@ async function main() {
     assert.equal(createProdRes.status, 201);
     const { product: createdProd } = await createProdRes.json();
 
+    // Verify product edit PATCH
+    const editProdRes = await fetch(`${BASE}/api/products/${createdProd.slug}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        featured: true,
+        variants: [
+          {
+            ...createdProd.variants[0],
+            stock: 25,
+          },
+        ],
+      }),
+    });
+    assert.equal(editProdRes.status, 200);
+    const { product: editedProd } = await editProdRes.json();
+    assert.equal(editedProd.variants[0].stock, 25);
+
     const delProdRes = await fetch(`${BASE}/api/products/${createdProd.slug}`, {
       method: "DELETE",
       headers: { Cookie: cookieHeader },
     });
     assert.equal(delProdRes.status, 200);
-    console.log("✓ Verified admin authentication, dashboard, order PATCH, and product CRUD");
+    console.log("✓ Verified admin authentication, analytics, stock restore, promos, inbox, reviews, and product CRUD");
 
     console.log("\nALL ADAREDI E-COMMERCE VERIFICATION CHECKS PASSED!");
   } catch (err) {

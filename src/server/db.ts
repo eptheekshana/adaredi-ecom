@@ -738,6 +738,7 @@ async function writeRelationalStore(
   }
 
   // 6. Reviews
+  const reviewIds = data.reviews.map((r) => r.id);
   for (const r of data.reviews) {
     await conn.query(
       `INSERT INTO adaredi_reviews (
@@ -761,8 +762,18 @@ async function writeRelationalStore(
       ]
     );
   }
+  if (reviewIds.length > 0) {
+    const marks = reviewIds.map(() => "?").join(", ");
+    await conn.query(
+      `DELETE FROM adaredi_reviews WHERE id NOT IN (${marks})`,
+      reviewIds
+    );
+  } else {
+    await conn.query("DELETE FROM adaredi_reviews");
+  }
 
   // 7. Contact inquiries
+  const inquiryIds = data.inquiries.map((inq) => inq.id);
   for (const inq of data.inquiries) {
     await conn.query(
       `INSERT INTO adaredi_contact_inquiries
@@ -781,14 +792,33 @@ async function writeRelationalStore(
       ]
     );
   }
+  if (inquiryIds.length > 0) {
+    const marks = inquiryIds.map(() => "?").join(", ");
+    await conn.query(
+      `DELETE FROM adaredi_contact_inquiries WHERE id NOT IN (${marks})`,
+      inquiryIds
+    );
+  } else {
+    await conn.query("DELETE FROM adaredi_contact_inquiries");
+  }
 
   // 8. Newsletter subscribers
+  const subscriberEmails = data.subscribers.map((s) => s.email);
   for (const s of data.subscribers) {
     await conn.query(
       `INSERT IGNORE INTO adaredi_newsletter_subscribers (email, subscribed_at)
        VALUES (?, ?)`,
       [s.email, toMysqlDateTime(s.subscribedAt)]
     );
+  }
+  if (subscriberEmails.length > 0) {
+    const marks = subscriberEmails.map(() => "?").join(", ");
+    await conn.query(
+      `DELETE FROM adaredi_newsletter_subscribers WHERE email NOT IN (${marks})`,
+      subscriberEmails
+    );
+  } else {
+    await conn.query("DELETE FROM adaredi_newsletter_subscribers");
   }
 
   // Prune removed collections after products are updated/deleted

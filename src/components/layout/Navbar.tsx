@@ -250,14 +250,16 @@ export function Navbar() {
                   Contact
                 </Link>
               </div>
-              <Link
-                href="/admin"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Store Admin
-              </Link>
+              {user?.role === "admin" && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Store Admin
+                </Link>
+              )}
             </div>
           </div>
         </div>
