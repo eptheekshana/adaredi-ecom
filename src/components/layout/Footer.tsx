@@ -8,6 +8,7 @@ import {
   KokoLogo,
   MintpayLogo,
   PayHereLogo,
+  PaymentsLkLogo,
 } from "@/components/payments/PaymentLogos";
 
 export function Footer() {
@@ -257,6 +258,7 @@ export function Footer() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <PayHereLogo size="sm" variant="card" />
+            <PaymentsLkLogo size="sm" variant="card" />
             <MintpayLogo size="sm" variant="card" />
             <KokoLogo size="sm" variant="card" />
             <span className="px-3 py-1 rounded-full bg-zinc-900 border border-white/10 text-zinc-300">

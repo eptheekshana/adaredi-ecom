@@ -137,3 +137,43 @@ export function PayHereLogo({
     </span>
   );
 }
+
+export function PaymentsLkLogo({
+  size = "sm",
+  variant = "card",
+  className = "",
+}: {
+  size?: LogoSize;
+  variant?: "inline" | "card";
+  className?: string;
+}) {
+  const textClass =
+    size === "xs"
+      ? "text-[11px]"
+      : size === "sm"
+        ? "text-xs"
+        : size === "md"
+          ? "text-sm"
+          : "text-base";
+
+  const mark = (
+    <span
+      className={`inline-flex items-center gap-0.5 font-extrabold tracking-tight leading-none select-none ${textClass}`}
+    >
+      <span className="text-zinc-950">payments</span>
+      <span className="text-emerald-600">.lk</span>
+    </span>
+  );
+
+  if (variant === "card") {
+    return (
+      <span
+        className={`inline-flex items-center justify-center rounded-lg bg-white px-2.5 py-1.5 border border-zinc-200/90 shadow-2xs shrink-0 ${className}`}
+      >
+        {mark}
+      </span>
+    );
+  }
+
+  return <span className={`inline-flex items-center shrink-0 ${className}`}>{mark}</span>;
+}

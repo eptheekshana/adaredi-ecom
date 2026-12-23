@@ -302,6 +302,30 @@ async function main() {
     assert.equal(badIpnRes.status, 403, "Invalid PayHere IPN signature must return 403");
     console.log("✓ Verified PayHere checkout API, IPN signature protection, and zero secret exposure");
 
+    // 4c. Verify Payments.lk checkout init API & webhook signature protection
+    const plkInitRes = await fetch(`${BASE}/api/payments-lk/checkout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        orderNumber: phOrder.orderNumber,
+        email: "payhere-buyer@adaredi.com",
+      }),
+    });
+    assert.equal(plkInitRes.status, 200);
+    const plkInitRaw = await plkInitRes.text();
+    assert.ok(!plkInitRaw.includes("_secrets"), "Payments.lk secrets must never be exposed");
+
+    const badPlkHook = await fetch(`${BASE}/api/payments-lk/webhook`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "payments-signature": "t=1726400000,v1=invalid",
+      },
+      body: JSON.stringify({ type: "payment.succeeded", data: {} }),
+    });
+    assert.equal(badPlkHook.status, 400, "Invalid Payments.lk webhook signature must return 400");
+    console.log("✓ Verified Payments.lk checkout API & webhook signature protection");
+
     // 5. Submit Review, Contact Inquiry, and Newsletter
     const revRes = await fetch(
       `${BASE}/api/products/ginkgo-leaf-pattern-striped-bedsheet-set/reviews`,

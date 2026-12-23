@@ -93,7 +93,8 @@ export default function PrivacyPolicyPage() {
           <p>
             Online payments on <strong>adaredi.com</strong> are processed through
             trusted Sri Lankan payment providers including{" "}
-            <strong>PayHere</strong>, <strong>Mintpay</strong>, and{" "}
+            <strong>PayHere</strong>, <strong>Payments.lk (PAYable)</strong>,{" "}
+            <strong>Mintpay</strong>, and{" "}
             <strong>Koko Pay</strong>. We do <strong>not</strong> store your
             credit/debit card numbers, banking passwords, or CVV codes on our
             servers. All payment credentials and API secrets are protected

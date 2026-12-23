@@ -33,6 +33,7 @@ const OrderCreateSchema = z.object({
   paymentMethod: z.enum([
     "cod",
     "payhere",
+    "payments_lk",
     "mintpay",
     "koko",
     "bank_transfer",
@@ -180,7 +181,9 @@ export async function POST(req: NextRequest) {
             ? "Order received — Preparing for Cash on Delivery dispatch."
             : parsed.paymentMethod === "payhere"
               ? "Order created — Awaiting PayHere online payment confirmation."
-              : parsed.paymentMethod === "bank_transfer"
+              : parsed.paymentMethod === "payments_lk"
+                ? "Order created — Awaiting Payments.lk 3D Secure payment confirmation."
+                : parsed.paymentMethod === "bank_transfer"
                 ? "Awaiting bank transfer verification by our Kadawatha team."
                 : parsed.paymentMethod === "mintpay"
                   ? "Mintpay 1st installment authorized — Queued for packing."

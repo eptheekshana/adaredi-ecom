@@ -249,6 +249,7 @@ export const ORDER_STATUS_META: Record<
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cod: "Cash on Delivery (COD)",
   payhere: "PayHere Online Payment",
+  payments_lk: "Payments.lk (Cards, 3D Secure)",
   mintpay: "Mintpay (3 × 0% Installments)",
   koko: "Koko Pay (3 × 0% Installments)",
   bank_transfer: "Direct Bank Transfer",

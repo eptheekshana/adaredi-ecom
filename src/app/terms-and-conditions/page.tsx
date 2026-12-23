@@ -92,6 +92,10 @@ export default function TermsAndConditionsPage() {
               wallet checkout (Visa, Mastercard, Amex, Genie, FriMi, LankaQR).
             </li>
             <li>
+              <strong>Payments.lk (PAYable):</strong> Hosted 3D Secure card
+              checkout in LKR.
+            </li>
+            <li>
               <strong>Mintpay &amp; Koko Pay:</strong> Split eligible purchases
               into 3 interest-free installments per provider terms.
             </li>

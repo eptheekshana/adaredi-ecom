@@ -17,6 +17,7 @@ import {
   KokoLogo,
   MintpayLogo,
   PayHereLogo,
+  PaymentsLkLogo,
 } from "@/components/payments/PaymentLogos";
 import {
   calculateShippingFee,
@@ -136,6 +137,40 @@ export default function CheckoutPage() {
           `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
             data.order.shippingAddress.email
           )}&payhere=pending`
+        );
+        return;
+      }
+
+      if (paymentMethod === "payments_lk") {
+        const plkRes = await fetch("/api/payments-lk/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderNumber: data.order.orderNumber,
+            email: data.order.shippingAddress.email,
+          }),
+        });
+        const plkData = (await plkRes.json()) as {
+          mode?: "hosted" | "pending_credentials";
+          checkoutUrl?: string;
+          error?: string;
+        };
+
+        clearCart();
+
+        if (plkRes.ok && plkData.mode === "hosted" && plkData.checkoutUrl) {
+          showToast(`Redirecting to Payments.lk for ${data.order.orderNumber}...`);
+          window.location.href = plkData.checkoutUrl;
+          return;
+        }
+
+        showToast(
+          `Order ${data.order.orderNumber} created (Payments.lk ready — awaiting API keys in .env.local).`
+        );
+        router.push(
+          `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
+            data.order.shippingAddress.email
+          )}&payments_lk=pending`
         );
         return;
       }
@@ -394,6 +429,15 @@ export default function CheckoutPage() {
                       desc: "Pay securely in LKR via Visa, Mastercard, Amex, Sampath Vishwa, Genie, FriMi, or eZ Cash.",
                     },
                     {
+                      id: "payments_lk" as const,
+                      icon: CreditCard,
+                      brandLogo: <PaymentsLkLogo size="sm" variant="card" />,
+                      badge: "bg-emerald-700 text-white",
+                      badgeText: "3D Secure",
+                      title: "Payments.lk Online Payment (Visa / Mastercard)",
+                      desc: "Hosted 3D Secure card checkout powered by PAYable / Payments.lk. Card details never touch our servers.",
+                    },
+                    {
                       id: "mintpay" as const,
                       icon: CalendarClock,
                       brandLogo: <MintpayLogo size="md" variant="card" />,
@@ -458,6 +502,24 @@ export default function CheckoutPage() {
                     </label>
                   ))}
                 </div>
+
+                {paymentMethod === "payments_lk" && (
+                  <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="font-bold text-zinc-950">
+                        Payments.lk (PAYable) Secure 3DS Checkout
+                      </p>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
+                        Signed Webhooks • PCI Safe
+                      </span>
+                    </div>
+                    <p className="text-zinc-600 leading-relaxed">
+                      You will be redirected to Payments.lk&apos;s hosted 3D
+                      Secure checkout page to pay in LKR. API secret keys stay
+                      strictly on the server.
+                    </p>
+                  </div>
+                )}
 
                 {paymentMethod === "payhere" && (
                   <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 text-xs space-y-3">

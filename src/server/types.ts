@@ -107,6 +107,7 @@ export type OrderStatus =
 export type PaymentMethod =
   | "cod"
   | "payhere"
+  | "payments_lk"
   | "mintpay"
   | "koko"
   | "bank_transfer"
