@@ -72,12 +72,9 @@ export default function TermsAndConditionsPage() {
           <p>
             All prices are listed in <strong>Sri Lankan Rupees (LKR)</strong>.
             The automatic <strong>Rs. 100 discount</strong> applies to all sets
-            in the Twill Cotton Collection for direct payments (COD, PayHere,
-            Payments.lk, and Bank Transfer). <strong>Discounts do not apply</strong>{" "}
-            to <strong>Mintpay</strong> and <strong>Koko Pay</strong> orders,
-            which are charged at the regular undiscounted price. We reserve the
-            right to update prices or stock availability without prior notice
-            for future orders.
+            in the Twill Cotton Collection and is already reflected on product
+            and checkout totals. We reserve the right to update prices or stock
+            availability without prior notice for future orders.
           </p>
         </section>
 
