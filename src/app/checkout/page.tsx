@@ -203,11 +203,11 @@ export default function CheckoutPage() {
           mode?: "hosted" | "pending_merchant_id";
           purchaseId?: string;
           loginUrl?: string;
+          error?: string;
         };
 
-        clearCart();
-
         if (mpRes.ok && mpData.mode === "hosted" && mpData.purchaseId && mpData.loginUrl) {
+          clearCart();
           showToast(`Redirecting to Mintpay for ${data.order.orderNumber}...`);
           const form = document.createElement("form");
           form.method = "POST";
@@ -222,13 +222,22 @@ export default function CheckoutPage() {
           return;
         }
 
-        showToast(
-          `Order ${data.order.orderNumber} placed (Mintpay ready, awaiting Merchant ID in .env.local).`
-        );
+        clearCart();
+        if (mpData.mode === "pending_merchant_id") {
+          showToast(
+            `Order ${data.order.orderNumber} placed (Mintpay ready, awaiting Merchant ID in .env.local).`
+          );
+        } else {
+          showToast(
+            mpData.error ||
+              `Order ${data.order.orderNumber} saved, but Mintpay redirect failed. Please retry from your order page.`,
+            "error"
+          );
+        }
         router.push(
           `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
             data.order.shippingAddress.email
-          )}&mintpay=pending`
+          )}&mintpay=${mpData.mode === "pending_merchant_id" ? "pending" : "failed"}`
         );
         return;
       }

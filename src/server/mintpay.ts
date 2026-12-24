@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import type { Order } from "@/server/types";
 
 export type MintpayEnv = "sandbox" | "live";
@@ -32,6 +33,21 @@ function formatMintpayDate(iso: string): string {
   const d = new Date(iso);
   const safe = Number.isNaN(d.getTime()) ? new Date() : d;
   return safe.toISOString().slice(0, 19).replace("T", " ");
+}
+
+/**
+ * Mintpay's live API validates `customer_id` as max 10 characters AND crashes
+ * with HTTP 500 if it contains non-digit characters (it casts to int server-side).
+ * Derive a deterministic numeric ID (1–9 digits, never starting with 0).
+ */
+function toMintpayCustomerId(rawId: string): string {
+  const normalized = (rawId || "").trim().toLowerCase();
+  if (/^[1-9]\d{0,9}$/.test(normalized)) {
+    return normalized;
+  }
+  const hash = crypto.createHash("sha256").update(normalized || "guest").digest();
+  const num = (hash.readUInt32BE(0) % 899_999_999) + 100_000_000;
+  return String(num);
 }
 
 export async function createMintpayPurchase(params: {
@@ -79,7 +95,7 @@ export async function createMintpayPurchase(params: {
     discount: Number(order.discountAmount.toFixed(2)),
     customer_email: addr.email,
     customer_telephone: addr.phone,
-    customer_id: order.userId || addr.email,
+    customer_id: toMintpayCustomerId(order.userId || addr.email),
     ip: params.clientIp || "127.0.0.1",
     x_forwarded_for: params.clientIp || "127.0.0.1",
     delivery_street: [addr.addressLine1, addr.addressLine2]
@@ -91,16 +107,32 @@ export async function createMintpayPurchase(params: {
     cart_updated_date: formatMintpayDate(order.updatedAt),
     success_url: `${origin}/order-confirmation/${encodeURIComponent(order.orderNumber)}?email=${emailQuery}&mintpay=success`,
     fail_url: `${origin}/order-confirmation/${encodeURIComponent(order.orderNumber)}?email=${emailQuery}&mintpay=failed`,
-    products: order.items.map((item) => ({
-      name: `${item.productName} (${item.size})`,
-      product_id: item.sku,
-      sku: item.sku,
-      quantity: item.quantity,
-      unit_price: Number(item.unitPrice.toFixed(2)),
-      discount: 0,
-      created_date: formatMintpayDate(order.createdAt),
-      updated_date: formatMintpayDate(order.updatedAt),
-    })),
+    products: [
+      ...order.items.map((item) => ({
+        name: `${item.productName} (${item.size})`,
+        product_id: item.sku,
+        sku: item.sku,
+        quantity: item.quantity,
+        unit_price: Number(item.unitPrice.toFixed(2)),
+        discount: 0,
+        created_date: formatMintpayDate(order.createdAt),
+        updated_date: formatMintpayDate(order.updatedAt),
+      })),
+      ...(order.shippingFee > 0
+        ? [
+            {
+              name: "Delivery Charge",
+              product_id: "DELIVERY",
+              sku: "DELIVERY",
+              quantity: 1,
+              unit_price: Number(order.shippingFee.toFixed(2)),
+              discount: 0,
+              created_date: formatMintpayDate(order.createdAt),
+              updated_date: formatMintpayDate(order.updatedAt),
+            },
+          ]
+        : []),
+    ],
   };
 
   const res = await fetch(cfg.createOrderUrl, {
@@ -116,12 +148,21 @@ export async function createMintpayPurchase(params: {
 
   const data = (await res.json().catch(() => ({}))) as {
     message?: string;
-    data?: string;
+    data?: string | number;
+    errors?: Record<string, unknown>;
   };
 
   if (!res.ok || !data.data) {
+    const details =
+      data.errors && typeof data.errors === "object"
+        ? Object.entries(data.errors)
+            .map(([field, val]) => `${field}: ${Array.isArray(val) ? val.join(", ") : String(val)}`)
+            .join(" | ")
+        : "";
     throw new Error(
-      data.message || `Mintpay purchase creation failed (${res.status}).`
+      [data.message || `Mintpay purchase creation failed (${res.status}).`, details]
+        .filter(Boolean)
+        .join(" — ")
     );
   }
 
