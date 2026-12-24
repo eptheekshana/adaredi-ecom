@@ -17,7 +17,6 @@ import {
   calculateShippingFee,
   formatLKR,
   formatVariantLabel,
-  FREE_SHIPPING_THRESHOLD,
   getThreeInstallments,
   SRI_LANKA_DISTRICTS,
 } from "@/lib/commerce";
@@ -26,7 +25,7 @@ export default function CartPage() {
   const { items, subtotal, updateQuantity, removeItem, clearCart } = useStore();
   const [district, setDistrict] = useState<string>("Colombo");
 
-  const shipping = calculateShippingFee(district, subtotal, false);
+  const shipping = calculateShippingFee(district, false);
   const estimatedTotal = subtotal + shipping.fee;
 
   if (items.length === 0) {
@@ -189,8 +188,8 @@ export default function CartPage() {
                 ))}
               </select>
               <p className="text-xs text-muted">
-                Estimated arrival: {shipping.eta} (Free over{" "}
-                {formatLKR(FREE_SHIPPING_THRESHOLD)})
+                Estimated arrival: {shipping.eta} (Colombo Rs. 420 • Islandwide
+                Rs. 500)
               </p>
             </div>
 

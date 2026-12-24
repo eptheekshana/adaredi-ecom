@@ -5,7 +5,6 @@ import type {
   Product,
 } from "@/server/types";
 
-export const FREE_SHIPPING_THRESHOLD = 5000;
 export const EXTRA_PILLOWCASE_PRICE = 220;
 export const EXTRA_PILLOWCASE_SLUG = "extra-matching-pillow-case";
 export const EXTRA_PILLOWCASE_VARIANT_ID = "epc-standard-each";
@@ -146,7 +145,6 @@ export const SRI_LANKA_DISTRICTS = [
 
 export function calculateShippingFee(
   district: string,
-  subtotalAfterDiscount: number,
   freeShippingPromo = false
 ): { fee: number; eta: string; isFree: boolean } {
   const normalized = district.trim().toLowerCase();
@@ -154,7 +152,7 @@ export function calculateShippingFee(
   const isMetro = isColombo || normalized === "gampaha";
   const eta = isMetro ? "1–2 working days" : "2–4 working days";
 
-  if (freeShippingPromo || subtotalAfterDiscount >= FREE_SHIPPING_THRESHOLD) {
+  if (freeShippingPromo) {
     return { fee: 0, eta, isFree: true };
   }
   return {

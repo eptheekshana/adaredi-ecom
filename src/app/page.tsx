@@ -80,7 +80,7 @@ export default async function HomePage() {
               {
                 icon: Truck,
                 title: "Islandwide COD Delivery",
-                desc: "1–2 days Colombo • Free over Rs. 5,000.",
+                desc: "Colombo Rs. 420 • Islandwide Rs. 500.",
               },
               {
                 icon: RefreshCw,

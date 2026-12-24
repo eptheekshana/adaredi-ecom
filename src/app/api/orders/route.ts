@@ -150,7 +150,6 @@ export async function POST(req: NextRequest) {
       const discountedSubtotal = Math.max(0, subtotal - discountAmount);
       const shipping = calculateShippingFee(
         parsed.shippingAddress.district,
-        discountedSubtotal,
         freeShippingPromo
       );
 

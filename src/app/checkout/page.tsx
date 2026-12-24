@@ -63,9 +63,9 @@ export default function CheckoutPage() {
   );
   const discountExcluded = Math.max(0, regularSubtotal - subtotal);
   const effectiveSubtotal = bnplSelected ? regularSubtotal : subtotal;
-  const shipping = calculateShippingFee(district, effectiveSubtotal, false);
+  const shipping = calculateShippingFee(district, false);
   const total = effectiveSubtotal + shipping.fee;
-  const regularShipping = calculateShippingFee(district, regularSubtotal, false);
+  const regularShipping = calculateShippingFee(district, false);
   const bnplTotal = regularSubtotal + regularShipping.fee;
   const installments = getThreeInstallments(bnplTotal);
 

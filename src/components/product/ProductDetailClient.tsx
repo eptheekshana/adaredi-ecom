@@ -24,7 +24,6 @@ import {
   formatDate,
   formatLKR,
   formatVariantLabel,
-  FREE_SHIPPING_THRESHOLD,
   FULLY_COTTON_SPEC,
   getThreeInstallments,
   TWILL_COTTON_SPEC,
@@ -590,21 +589,18 @@ export function ProductDetailClient({
               <Truck className="w-4 h-4 text-sage-dark shrink-0" />
               <span>
                 Colombo: Rs. 420 (1–2 days) • Islandwide: Rs. 500 (2–4 days)
-                (Rs. 550)
               </span>
             </div>
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-4 h-4 text-gold shrink-0" />
-              <span>
-                Free Islandwide Delivery over{" "}
-                <strong className="text-ink">
-                  {formatLKR(FREE_SHIPPING_THRESHOLD)}
-                </strong>
-                {product.fabricTier === "twill-cotton" && !product.isAccessory
-                  ? " • Includes Rs. 100 Twill Cotton discount!"
-                  : "."}
-              </span>
-            </div>
+            {product.fabricTier === "twill-cotton" && !product.isAccessory && (
+              <div className="flex items-center gap-2.5">
+                <Sparkles className="w-4 h-4 text-gold shrink-0" />
+                <span>
+                  Includes automatic{" "}
+                  <strong className="text-ink">Rs. 100 Twill Cotton discount</strong>
+                  .
+                </span>
+              </div>
+            )}
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="w-4 h-4 text-sage-dark shrink-0" />
               <span>

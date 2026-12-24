@@ -216,6 +216,11 @@ async function main() {
     const expectedSubtotal = queenVariant.price * 2;
     assert.equal(order.subtotal, expectedSubtotal);
     assert.equal(order.discountAmount, 0);
+    assert.equal(
+      order.shippingFee,
+      420,
+      "Orders over Rs. 5,000 to Colombo must still charge Rs. 420 delivery fee"
+    );
 
     // Check stock decremented by 2
     const afterOrderProd = await (

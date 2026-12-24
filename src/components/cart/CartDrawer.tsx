@@ -16,7 +16,6 @@ import { KokoLogo, MintpayLogo } from "@/components/payments/PaymentLogos";
 import {
   formatLKR,
   formatVariantLabel,
-  FREE_SHIPPING_THRESHOLD,
   getThreeInstallments,
 } from "@/lib/commerce";
 
@@ -31,12 +30,6 @@ export function CartDrawer() {
   } = useStore();
 
   if (!isCartOpen) return null;
-
-  const remainingForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const progress = Math.min(
-    100,
-    Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100)
-  );
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end p-0 sm:p-3">
@@ -66,26 +59,14 @@ export function CartDrawer() {
           </button>
         </div>
 
-        {/* Free Shipping Progress */}
-        <div className="px-6 py-3.5 bg-zinc-50 border-b border-zinc-100">
-          <div className="flex items-center gap-2 text-xs font-medium text-zinc-700 mb-2">
+        {/* Delivery Rates Notice */}
+        <div className="px-6 py-3 bg-zinc-50 border-b border-zinc-100">
+          <div className="flex items-center gap-2 text-xs font-medium text-zinc-700">
             <Truck className="w-4 h-4 text-emerald-700 shrink-0" />
-            {remainingForFree === 0 ? (
-              <span className="text-emerald-800 font-bold">
-                Unlocked FREE islandwide delivery!
-              </span>
-            ) : (
-              <span>
-                Add <strong className="text-zinc-950">{formatLKR(remainingForFree)}</strong>{" "}
-                more for <strong className="text-zinc-950">FREE shipping</strong>
-              </span>
-            )}
-          </div>
-          <div className="w-full h-1.5 rounded-full bg-zinc-200 overflow-hidden">
-            <div
-              className="h-full bg-emerald-600 transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
+            <span>
+              Delivery: <strong className="text-zinc-950">Colombo Rs. 420</strong>{" "}
+              • <strong className="text-zinc-950">Islandwide Rs. 500</strong>
+            </span>
           </div>
         </div>
 

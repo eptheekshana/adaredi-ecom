@@ -123,10 +123,6 @@ export default function TermsAndConditionsPage() {
               <strong>Islandwide (All other districts except Colombo):</strong>{" "}
               Rs. 500 (1–2 working days Gampaha; 2–4 working days islandwide).
             </li>
-            <li>
-              <strong>Free Delivery:</strong> Automatically applied on orders of{" "}
-              <strong>Rs. 5,000 or more</strong>.
-            </li>
           </ul>
         </section>
 

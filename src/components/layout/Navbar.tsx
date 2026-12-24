@@ -82,7 +82,7 @@ export function Navbar() {
             </span>
             <span className="text-white/30">|</span>
             <span className="text-amber-200 font-semibold">
-              Free Delivery Over Rs. 5,000
+              Islandwide Delivery from Rs. 420
             </span>
           </div>
         </div>
