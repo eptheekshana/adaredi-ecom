@@ -387,14 +387,35 @@ export default async function HomePage() {
                 idx === 0 ? "md:col-span-2 lg:col-span-2" : ""
               }`}
             >
-              <div className="aspect-[16/9] w-full bg-zinc-100 overflow-hidden">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={col.image}
-                  alt={col.name}
-                  className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
-                />
-              </div>
+              {col.slug === "twill-cotton" ? (
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-2 gap-1.5 bg-white">
+                  <div className="aspect-[16/9] lg:aspect-auto w-full h-full bg-zinc-100 overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={col.image}
+                      alt={col.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                  <div className="aspect-[16/9] lg:aspect-auto w-full h-full bg-zinc-100 overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/products/twill-studio/twill-1081.jpg"
+                      alt={`${col.name} featured print`}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="aspect-[16/9] flex-1 w-full bg-zinc-100 overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={col.image}
+                    alt={col.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                </div>
+              )}
               <div className="p-5 bg-white flex items-center justify-between gap-4">
                 <div>
                   <h3 className="text-lg font-bold text-zinc-950 group-hover:text-emerald-800 transition">
