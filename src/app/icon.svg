@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#F8F4EC" stroke="#4D6450" stroke-width="2.5"/>
+  <text
+    x="33"
+    y="46"
+    text-anchor="middle"
+    font-family="Georgia, 'Times New Roman', serif"
+    font-size="46"
+    font-weight="700"
+    letter-spacing="-1.5"
+    fill="#4D6450"
+  >a.</text>
+</svg>
