@@ -195,7 +195,7 @@ export async function POST(req: NextRequest) {
             : parsed.paymentMethod === "payhere"
               ? "Order created. Awaiting PayHere online payment confirmation."
               : parsed.paymentMethod === "payments_lk"
-                ? "Order created. Awaiting Payments.lk 3D Secure payment confirmation."
+                ? "Order created. Awaiting 3D Secure card payment confirmation."
                 : parsed.paymentMethod === "bank_transfer"
                 ? "Awaiting bank transfer verification by our Kadawatha team."
                 : parsed.paymentMethod === "mintpay"

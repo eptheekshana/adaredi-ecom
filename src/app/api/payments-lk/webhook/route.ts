@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
         order.status = "confirmed";
         order.paymentReference = payment.id || order.paymentReference;
-        order.trackingNote = `Payments.lk payment verified (Ref ${payment.id}). Queued for Kadawatha dispatch.`;
+        order.trackingNote = `Card payment verified (Ref ${payment.id}). Queued for Kadawatha dispatch.`;
         order.updatedAt = new Date().toISOString();
         return order;
       });
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
           (o) => o.orderNumber.toUpperCase() === orderNumber.toUpperCase()
         );
         if (!order || order.status === "confirmed") return;
-        order.trackingNote = `Payments.lk payment failed${payment.failureMessage ? `: ${payment.failureMessage}` : "."}`;
+        order.trackingNote = `Card payment failed${payment.failureMessage ? `: ${payment.failureMessage}` : "."}`;
         order.updatedAt = new Date().toISOString();
       });
     }

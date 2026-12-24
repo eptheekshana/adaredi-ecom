@@ -15,9 +15,10 @@ import {
 import { useStore } from "@/context/StoreContext";
 import {
   KokoLogo,
+  MastercardLogo,
   MintpayLogo,
   PayHereLogo,
-  PaymentsLkLogo,
+  VisaLogo,
 } from "@/components/payments/PaymentLogos";
 import {
   calculateShippingFee,
@@ -170,13 +171,15 @@ export default function CheckoutPage() {
         clearCart();
 
         if (plkRes.ok && plkData.mode === "hosted" && plkData.checkoutUrl) {
-          showToast(`Redirecting to Payments.lk for ${data.order.orderNumber}...`);
+          showToast(
+            `Redirecting to secure card checkout for ${data.order.orderNumber}...`
+          );
           window.location.href = plkData.checkoutUrl;
           return;
         }
 
         showToast(
-          `Order ${data.order.orderNumber} created (Payments.lk ready, awaiting API keys in .env.local).`
+          `Order ${data.order.orderNumber} created (Card payment pending gateway setup).`
         );
         router.push(
           `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
@@ -442,11 +445,16 @@ export default function CheckoutPage() {
                     {
                       id: "payments_lk" as const,
                       icon: CreditCard,
-                      brandLogo: <PaymentsLkLogo size="sm" variant="card" />,
+                      brandLogo: (
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          <VisaLogo />
+                          <MastercardLogo />
+                        </span>
+                      ),
                       badge: "bg-emerald-700 text-white",
                       badgeText: "3D Secure",
-                      title: "Payments.lk Online Payment (Visa / Mastercard)",
-                      desc: "Hosted 3D Secure card checkout powered by PAYable / Payments.lk. Card details never touch our servers.",
+                      title: "Card Payments (Visa / Mastercard)",
+                      desc: "Pay securely online with any Visa or Mastercard debit or credit card via 3D Secure checkout.",
                     },
                     {
                       id: "mintpay" as const,
@@ -515,19 +523,19 @@ export default function CheckoutPage() {
                 </div>
 
                 {paymentMethod === "payments_lk" && (
-                  <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-xs space-y-2">
+                  <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-xs space-y-2.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <p className="font-bold text-zinc-950">
-                        Payments.lk (PAYable) Secure 3DS Checkout
+                        Secure Card Payment (3D Secure)
                       </p>
                       <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
-                        Signed Webhooks • PCI Safe
+                        Visa &amp; Mastercard • PCI Safe
                       </span>
                     </div>
                     <p className="text-zinc-600 leading-relaxed">
-                      You will be redirected to Payments.lk&apos;s hosted 3D
-                      Secure checkout page to pay in LKR. API secret keys stay
-                      strictly on the server.
+                      You will be redirected to our encrypted 3D Secure card
+                      checkout page to complete your payment in LKR. Card
+                      details are never stored on our servers.
                     </p>
                   </div>
                 )}
