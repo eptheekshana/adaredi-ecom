@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { requiresPaymentVerification } from "@/lib/commerce";
 import { getCurrentUser } from "@/server/auth";
 import { mutateStore, readStore } from "@/server/db";
+import { sendPaymentConfirmedEmail } from "@/server/email";
+import {
+  StockAdjustmentError,
+  syncStockForStatusTransition,
+} from "@/server/order-stock";
 
 export const runtime = "nodejs";
 
@@ -14,6 +20,7 @@ const UpdateOrderSchema = z
         "packed",
         "shipped",
         "delivered",
+        "failed",
         "cancelled",
       ])
       .optional(),
@@ -27,8 +34,6 @@ const UpdateOrderSchema = z
       data.paymentReference !== undefined,
     { message: "Provide at least one field to update." }
   );
-
-class OrderUpdateConflictError extends Error {}
 
 export async function GET(
   req: NextRequest,
@@ -89,7 +94,7 @@ export async function PATCH(
     const body = await req.json();
     const parsed = UpdateOrderSchema.parse(body);
 
-    const updated = await mutateStore((store) => {
+    const result = await mutateStore((store) => {
       const order = store.orders.find(
         (o) => o.orderNumber.toUpperCase() === orderNumber.trim().toUpperCase()
       );
@@ -98,33 +103,7 @@ export async function PATCH(
       const prevStatus = order.status;
       const nextStatus = parsed.status ?? prevStatus;
 
-      // Restore stock when cancelling an active order; re-deduct if re-opening a cancelled order.
-      if (prevStatus !== "cancelled" && nextStatus === "cancelled") {
-        for (const item of order.items) {
-          const prod = store.products.find((p) => p.id === item.productId);
-          const variant = prod?.variants.find((v) => v.id === item.variantId);
-          if (variant) {
-            variant.stock += item.quantity;
-          }
-        }
-      } else if (prevStatus === "cancelled" && nextStatus !== "cancelled") {
-        const pendingDeductions: Array<{ variant: { stock: number }; qty: number }> = [];
-        for (const item of order.items) {
-          const prod = store.products.find((p) => p.id === item.productId);
-          const variant = prod?.variants.find((v) => v.id === item.variantId);
-          if (variant) {
-            if (variant.stock < item.quantity) {
-              throw new OrderUpdateConflictError(
-                `Cannot reopen order: only ${variant.stock} left in stock for ${item.productName} (${item.size}).`
-              );
-            }
-            pendingDeductions.push({ variant, qty: item.quantity });
-          }
-        }
-        for (const d of pendingDeductions) {
-          d.variant.stock -= d.qty;
-        }
-      }
+      syncStockForStatusTransition(store, order, prevStatus, nextStatus);
 
       order.status = nextStatus;
       if (parsed.trackingNote !== undefined) {
@@ -134,14 +113,24 @@ export async function PATCH(
         order.paymentReference = parsed.paymentReference.trim() || undefined;
       }
       order.updatedAt = new Date().toISOString();
-      return order;
+
+      const shouldSendConfirmationEmail =
+        prevStatus === "pending" &&
+        nextStatus === "confirmed" &&
+        requiresPaymentVerification(order.paymentMethod);
+
+      return { order, shouldSendConfirmationEmail };
     });
 
-    if (!updated) {
+    if (!result) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
 
-    return NextResponse.json({ order: updated });
+    if (result.shouldSendConfirmationEmail) {
+      await sendPaymentConfirmedEmail(result.order);
+    }
+
+    return NextResponse.json({ order: result.order });
   } catch (err) {
     if (err instanceof z.ZodError) {
       return NextResponse.json(
@@ -149,7 +138,7 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    if (err instanceof OrderUpdateConflictError) {
+    if (err instanceof StockAdjustmentError) {
       return NextResponse.json({ error: err.message }, { status: 409 });
     }
     return NextResponse.json(

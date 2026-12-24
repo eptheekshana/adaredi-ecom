@@ -173,7 +173,7 @@ function TrackOrderInner() {
           </div>
 
           {/* 5-Stage Stepper */}
-          {order.status !== "cancelled" && (
+          {order.status !== "cancelled" && order.status !== "failed" && (
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
               {STEPS.map((s) => {
                 const done = currentStep >= s.step;

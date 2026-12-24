@@ -102,6 +102,7 @@ export type OrderStatus =
   | "packed"
   | "shipped"
   | "delivered"
+  | "failed"
   | "cancelled";
 
 export type PaymentMethod =

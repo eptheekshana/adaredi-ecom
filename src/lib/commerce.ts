@@ -237,12 +237,30 @@ export const ORDER_STATUS_META: Record<
     badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
     step: 5,
   },
+  failed: {
+    label: "Payment Failed",
+    badgeClass: "bg-red-100 text-red-800 border-red-200",
+    step: 0,
+  },
   cancelled: {
     label: "Cancelled",
     badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
     step: 0,
   },
 };
+
+export function isOrderInactive(status: OrderStatus): boolean {
+  return status === "cancelled" || status === "failed";
+}
+
+export function requiresPaymentVerification(method: PaymentMethod): boolean {
+  return (
+    method === "payhere" ||
+    method === "payments_lk" ||
+    method === "mintpay" ||
+    method === "bank_transfer"
+  );
+}
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cod: "Cash on Delivery (COD)",

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mutateStore } from "@/server/db";
 import { sendPaymentConfirmedEmail } from "@/server/email";
+import { syncStockForStatusTransition } from "@/server/order-stock";
 import { verifyPayHereNotifySignature } from "@/server/payhere";
 
 export const runtime = "nodejs";
@@ -46,38 +47,67 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const updated = await mutateStore((store) => {
+    const result = await mutateStore((store) => {
       const order = store.orders.find(
         (o) => o.orderNumber.toUpperCase() === order_id.trim().toUpperCase()
       );
       if (!order) return null;
 
+      const prevStatus = order.status;
       order.paymentReference = payment_id || order.paymentReference;
       order.updatedAt = new Date().toISOString();
 
+      let newlyConfirmed = false;
+
       if (status_code === "2") {
-        order.status = "confirmed";
+        if (
+          prevStatus !== "confirmed" &&
+          prevStatus !== "packed" &&
+          prevStatus !== "shipped" &&
+          prevStatus !== "delivered"
+        ) {
+          try {
+            syncStockForStatusTransition(store, order, prevStatus, "confirmed");
+          } catch {
+            // Allow webhook confirmation even if stock fluctuated
+          }
+          order.status = "confirmed";
+          newlyConfirmed = true;
+        }
         order.trackingNote = `PayHere payment verified (${method || "Online"} • Ref ${payment_id}). Queued for Kadawatha dispatch.`;
       } else if (status_code === "0") {
-        order.status = "pending";
-        order.trackingNote = `PayHere payment pending confirmation (Ref ${payment_id}).`;
+        if (prevStatus === "pending") {
+          order.trackingNote = `PayHere payment pending confirmation (Ref ${payment_id}).`;
+        }
       } else if (status_code === "-1" || status_code === "-2" || status_code === "-3") {
-        order.status = "cancelled";
-        order.trackingNote = `PayHere payment not completed (status ${status_code}).`;
+        if (
+          prevStatus !== "confirmed" &&
+          prevStatus !== "packed" &&
+          prevStatus !== "shipped" &&
+          prevStatus !== "delivered"
+        ) {
+          syncStockForStatusTransition(store, order, prevStatus, "failed");
+          order.status = "failed";
+          order.trackingNote = `PayHere payment failed or cancelled (status ${status_code}).`;
+        }
       }
 
-      return order;
+      return { order, newlyConfirmed };
     });
 
-    if (!updated) {
+    if (!result) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
 
-    if (status_code === "2") {
-      await sendPaymentConfirmedEmail(updated);
+    if (result.newlyConfirmed) {
+      await sendPaymentConfirmedEmail(result.order);
     }
 
-    return NextResponse.json({ received: true, orderNumber: updated.orderNumber });
+    return NextResponse.json({
+      received: true,
+      orderNumber: result.order.orderNumber,
+      status: result.order.status,
+    });
   } catch {
     return NextResponse.json(
       { error: "Failed to process PayHere notification." },

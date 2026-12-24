@@ -85,7 +85,9 @@ export function AdminDashboardClient() {
       if (payload.status) {
         showToast(
           `Updated ${orderNumber} to ${ORDER_STATUS_META[payload.status].label}${
-            payload.status === "cancelled" ? " (stock restored)" : ""
+            payload.status === "cancelled" || payload.status === "failed"
+              ? " (stock restored)"
+              : ""
           }`
         );
       } else {

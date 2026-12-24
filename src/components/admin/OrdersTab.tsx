@@ -44,6 +44,7 @@ const ALL_STATUSES: OrderStatus[] = [
   "packed",
   "shipped",
   "delivered",
+  "failed",
   "cancelled",
 ];
 

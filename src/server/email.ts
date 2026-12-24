@@ -316,15 +316,44 @@ export async function sendOrderPlacedEmails(order: Order): Promise<{
   return { customer, admin };
 }
 
-export async function sendPaymentConfirmedEmail(order: Order): Promise<EmailSendResult> {
+export async function sendPaymentConfirmedEmail(order: Order): Promise<{
+  customer: EmailSendResult;
+  admin?: EmailSendResult;
+}> {
   const cfg = getResendConfig();
-  const heading = "Payment Verified: Order Confirmed";
-  const intro = `Your PayHere payment for order ${order.orderNumber} has been verified. Our Kadawatha team is now packing your order for delivery.`;
+  const paymentLabel =
+    PAYMENT_METHOD_LABELS[order.paymentMethod] || "Online Payment";
+  const heading = "Payment Complete: Order Confirmed";
+  const intro = `Your payment via ${paymentLabel} for order ${order.orderNumber} is complete. Our Kadawatha team is now packing your breathable cotton bedding for delivery.`;
 
-  return sendViaResend({
+  const customer = await sendViaResend({
     to: order.shippingAddress.email,
-    subject: `Payment Verified: ${order.orderNumber} | adaredi.com`,
+    subject: `Order Confirmed: ${order.orderNumber} | adaredi.com`,
     html: buildOrderEmailHtml(order, heading, intro, cfg.appOrigin),
     text: buildOrderEmailText(order, heading, intro, cfg.appOrigin),
   });
+
+  if (!cfg.adminNotifyEmail) {
+    return { customer };
+  }
+
+  const admin = await sendViaResend({
+    to: cfg.adminNotifyEmail,
+    subject: `[Paid Order] ${order.orderNumber} • ${formatLKR(order.total)} (${order.shippingAddress.district})`,
+    html: buildOrderEmailHtml(
+      order,
+      `Paid Order Confirmed (${order.shippingAddress.fullName})`,
+      `Payment via ${paymentLabel} succeeded for order ${order.orderNumber} (${formatLKR(order.total)}).`,
+      cfg.appOrigin
+    ),
+    text: buildOrderEmailText(
+      order,
+      `Paid Order Confirmed (${order.shippingAddress.fullName})`,
+      `Payment via ${paymentLabel} succeeded for order ${order.orderNumber} (${formatLKR(order.total)}).`,
+      cfg.appOrigin
+    ),
+    replyTo: order.shippingAddress.email,
+  });
+
+  return { customer, admin };
 }

@@ -37,6 +37,7 @@ const PIPELINE_STATUSES: Array<{
   { status: "packed", barClass: "bg-indigo-500" },
   { status: "shipped", barClass: "bg-purple-500" },
   { status: "delivered", barClass: "bg-emerald-500" },
+  { status: "failed", barClass: "bg-red-500" },
   { status: "cancelled", barClass: "bg-rose-400" },
 ];
 

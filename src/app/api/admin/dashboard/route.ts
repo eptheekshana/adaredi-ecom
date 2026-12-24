@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isOrderInactive } from "@/lib/commerce";
 import { getCurrentUser } from "@/server/auth";
 import { readStore } from "@/server/db";
 import type { OrderStatus, PaymentMethod } from "@/server/types";
@@ -16,7 +17,7 @@ export async function GET() {
   const sortedOrders = [...store.orders].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
-  const activeOrders = sortedOrders.filter((o) => o.status !== "cancelled");
+  const activeOrders = sortedOrders.filter((o) => !isOrderInactive(o.status));
   const totalRevenue = activeOrders.reduce((sum, o) => sum + o.total, 0);
   const averageOrderValue =
     activeOrders.length > 0 ? Math.round(totalRevenue / activeOrders.length) : 0;
@@ -26,6 +27,9 @@ export async function GET() {
   ).length;
   const deliveredOrders = sortedOrders.filter(
     (o) => o.status === "delivered"
+  ).length;
+  const failedOrders = sortedOrders.filter(
+    (o) => o.status === "failed"
   ).length;
   const cancelledOrders = sortedOrders.filter(
     (o) => o.status === "cancelled"
@@ -37,6 +41,7 @@ export async function GET() {
     packed: 0,
     shipped: 0,
     delivered: 0,
+    failed: 0,
     cancelled: 0,
   };
   for (const o of sortedOrders) {
@@ -150,6 +155,7 @@ export async function GET() {
       totalOrders: sortedOrders.length,
       pendingOrders,
       deliveredOrders,
+      failedOrders,
       cancelledOrders,
       totalProducts: store.products.length,
       lowStockCount: lowStockVariants.length,

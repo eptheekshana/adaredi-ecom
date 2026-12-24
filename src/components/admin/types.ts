@@ -43,6 +43,7 @@ export interface DashboardPayload {
     totalOrders: number;
     pendingOrders: number;
     deliveredOrders: number;
+    failedOrders: number;
     cancelledOrders: number;
     totalProducts: number;
     lowStockCount: number;

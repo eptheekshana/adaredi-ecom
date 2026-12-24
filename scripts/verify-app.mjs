@@ -212,7 +212,7 @@ async function main() {
     const { order } = await orderRes.json();
     assert.ok(order.orderNumber.startsWith("ADR-"));
     assert.equal(order.paymentMethod, "mintpay");
-    assert.equal(order.status, "confirmed");
+    assert.equal(order.status, "pending", "Mintpay orders must remain pending until payment completes");
     const expectedSubtotal = queenVariant.price * 2;
     assert.equal(order.subtotal, expectedSubtotal);
     assert.equal(order.discountAmount, 0);
@@ -330,7 +330,50 @@ async function main() {
       body: JSON.stringify({ type: "payment.succeeded", data: {} }),
     });
     assert.equal(badPlkHook.status, 400, "Invalid Payments.lk webhook signature must return 400");
-    console.log("✓ Verified Payments.lk checkout API & webhook signature protection");
+
+    // Verify failed/cancelled gateway redirect marks order as failed and restores stock
+    const stockBeforeFail = (
+      await (
+        await fetch(`${BASE}/api/products/ginkgo-leaf-pattern-striped-bedsheet-set`)
+      ).json()
+    ).product.variants.find(
+      (v) => v.size === "Queen" && v.sheetStyle === "Fitted Set"
+    ).stock;
+
+    const failedReturnRes = await fetch(
+      `${BASE}/order-confirmation/${phOrder.orderNumber}?email=payhere-buyer@adaredi.com&payhere=cancelled`
+    );
+    assert.equal(failedReturnRes.status, 200);
+    const failedReturnHtml = await failedReturnRes.text();
+    assert.ok(
+      failedReturnHtml.includes("Order Failed"),
+      "Cancelled gateway return must show Order Failed"
+    );
+
+    const failedOrderCheck = await (
+      await fetch(
+        `${BASE}/api/orders/${phOrder.orderNumber}?email=payhere-buyer@adaredi.com`
+      )
+    ).json();
+    assert.equal(
+      failedOrderCheck.order.status,
+      "failed",
+      "Failed payment must transition order status to failed"
+    );
+
+    const stockAfterFail = (
+      await (
+        await fetch(`${BASE}/api/products/ginkgo-leaf-pattern-striped-bedsheet-set`)
+      ).json()
+    ).product.variants.find(
+      (v) => v.size === "Queen" && v.sheetStyle === "Fitted Set"
+    ).stock;
+    assert.equal(
+      stockAfterFail,
+      stockBeforeFail + 1,
+      "Failed payment must restore variant stock"
+    );
+    console.log("✓ Verified Payments.lk checkout API, webhook protection, and failed-payment order handling");
 
     // 4d. Verify Rs. 100 Twill Cotton discount does NOT apply to Mintpay / Koko Pay
     const bnplTwillOrderRes = await fetch(`${BASE}/api/orders`, {

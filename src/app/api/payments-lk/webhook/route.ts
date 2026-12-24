@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mutateStore } from "@/server/db";
 import { sendPaymentConfirmedEmail } from "@/server/email";
+import { syncStockForStatusTransition } from "@/server/order-stock";
 import {
   verifyPaymentsLkWebhook,
   WEBHOOK_SIGNATURE_HEADER,
@@ -47,8 +48,20 @@ export async function POST(req: NextRequest) {
           (o) => o.orderNumber.toUpperCase() === orderNumber.toUpperCase()
         );
         if (!order) return null;
-        if (order.status === "confirmed") return null; // idempotent
+        if (
+          order.status === "confirmed" ||
+          order.status === "packed" ||
+          order.status === "shipped" ||
+          order.status === "delivered"
+        ) {
+          return null; // idempotent
+        }
 
+        try {
+          syncStockForStatusTransition(store, order, order.status, "confirmed");
+        } catch {
+          // Allow webhook confirmation even if stock changed
+        }
         order.status = "confirmed";
         order.paymentReference = payment.id || order.paymentReference;
         order.trackingNote = `Card payment verified (Ref ${payment.id}). Queued for Kadawatha dispatch.`;
@@ -68,7 +81,17 @@ export async function POST(req: NextRequest) {
         const order = store.orders.find(
           (o) => o.orderNumber.toUpperCase() === orderNumber.toUpperCase()
         );
-        if (!order || order.status === "confirmed") return;
+        if (
+          !order ||
+          order.status === "confirmed" ||
+          order.status === "packed" ||
+          order.status === "shipped" ||
+          order.status === "delivered"
+        ) {
+          return;
+        }
+        syncStockForStatusTransition(store, order, order.status, "failed");
+        order.status = "failed";
         order.trackingNote = `Card payment failed${payment.failureMessage ? `: ${payment.failureMessage}` : "."}`;
         order.updatedAt = new Date().toISOString();
       });

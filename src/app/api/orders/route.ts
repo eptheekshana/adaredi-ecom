@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { calculateShippingFee, isBnplPayment } from "@/lib/commerce";
+import {
+  calculateShippingFee,
+  isBnplPayment,
+  requiresPaymentVerification,
+} from "@/lib/commerce";
 import { getCurrentUser } from "@/server/auth";
 import { mutateStore, readStore } from "@/server/db";
 import { sendOrderPlacedEmails } from "@/server/email";
@@ -184,9 +188,7 @@ export async function POST(req: NextRequest) {
         shippingFee: shipping.fee,
         total,
         status:
-          parsed.paymentMethod === "card" ||
-          parsed.paymentMethod === "mintpay" ||
-          parsed.paymentMethod === "koko"
+          parsed.paymentMethod === "card" || parsed.paymentMethod === "koko"
             ? "confirmed"
             : "pending",
         trackingNote:
@@ -197,12 +199,12 @@ export async function POST(req: NextRequest) {
               : parsed.paymentMethod === "payments_lk"
                 ? "Order created. Awaiting 3D Secure card payment confirmation."
                 : parsed.paymentMethod === "bank_transfer"
-                ? "Awaiting bank transfer verification by our Kadawatha team."
-                : parsed.paymentMethod === "mintpay"
-                  ? "Mintpay 1st installment authorized. Queued for packing."
-                  : parsed.paymentMethod === "koko"
-                    ? "Koko Pay 1st installment authorized. Queued for packing."
-                    : "Payment authorized. Queued for packing.",
+                  ? "Awaiting bank transfer verification by our Kadawatha team."
+                  : parsed.paymentMethod === "mintpay"
+                    ? "Order created. Awaiting Mintpay payment approval."
+                    : parsed.paymentMethod === "koko"
+                      ? "Koko Pay 1st installment authorized. Queued for packing."
+                      : "Payment authorized. Queued for packing.",
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       };
@@ -211,8 +213,10 @@ export async function POST(req: NextRequest) {
       return order;
     });
 
-    // Send order confirmation email via Resend (non-blocking for order success)
-    await sendOrderPlacedEmails(createdOrder);
+    // Only send order confirmation email immediately when payment is not awaiting external verification
+    if (!requiresPaymentVerification(createdOrder.paymentMethod)) {
+      await sendOrderPlacedEmails(createdOrder);
+    }
 
     return NextResponse.json({ order: createdOrder }, { status: 201 });
   } catch (err) {

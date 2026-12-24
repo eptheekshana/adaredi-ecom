@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { mutateStore, readStore } from "@/server/db";
+import { sendPaymentConfirmedEmail } from "@/server/email";
+import { syncStockForStatusTransition } from "@/server/order-stock";
 import {
   getPayHereConfig,
   retrievePayHerePaymentByOrder,
@@ -48,19 +50,56 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await retrievePayHerePaymentByOrder(order.orderNumber);
+    const rawStatus = String(result.payment?.status || "").toUpperCase();
+    const isFailed =
+      result.found &&
+      !result.paid &&
+      (rawStatus === "FAILED" ||
+        rawStatus === "CANCELED" ||
+        rawStatus === "CANCELLED" ||
+        rawStatus === "CHARGEDBACK" ||
+        rawStatus === "-1" ||
+        rawStatus === "-2" ||
+        rawStatus === "-3");
 
-    if (result.paid && order.status === "pending") {
-      await mutateStore((s) => {
+    let latestStatus = order.status;
+
+    if (result.paid && (order.status === "pending" || order.status === "failed")) {
+      const confirmedOrder = await mutateStore((s) => {
         const target = s.orders.find((o) => o.orderNumber === order.orderNumber);
-        if (target) {
-          target.status = "confirmed";
-          if (result.payment?.payment_id) {
-            target.paymentReference = String(result.payment.payment_id);
-          }
-          target.trackingNote = `PayHere payment verified via Retrieval API (Ref ${result.payment?.payment_id ?? "PayHere"}). Queued for Kadawatha dispatch.`;
-          target.updatedAt = new Date().toISOString();
+        if (!target || (target.status !== "pending" && target.status !== "failed")) {
+          return null;
         }
+        try {
+          syncStockForStatusTransition(s, target, target.status, "confirmed");
+        } catch {
+          // Allow confirmation even if stock changed
+        }
+        target.status = "confirmed";
+        if (result.payment?.payment_id) {
+          target.paymentReference = String(result.payment.payment_id);
+        }
+        target.trackingNote = `PayHere payment verified via Retrieval API (Ref ${result.payment?.payment_id ?? "PayHere"}). Queued for Kadawatha dispatch.`;
+        target.updatedAt = new Date().toISOString();
+        return target;
       });
+      if (confirmedOrder) {
+        latestStatus = confirmedOrder.status;
+        await sendPaymentConfirmedEmail(confirmedOrder);
+      }
+    } else if (isFailed && order.status === "pending") {
+      const failedOrder = await mutateStore((s) => {
+        const target = s.orders.find((o) => o.orderNumber === order.orderNumber);
+        if (!target || target.status !== "pending") return null;
+        syncStockForStatusTransition(s, target, target.status, "failed");
+        target.status = "failed";
+        target.trackingNote = `PayHere payment failed (${rawStatus}).`;
+        target.updatedAt = new Date().toISOString();
+        return target;
+      });
+      if (failedOrder) {
+        latestStatus = failedOrder.status;
+      }
     }
 
     return NextResponse.json({
@@ -68,7 +107,7 @@ export async function GET(req: NextRequest) {
       env: cfg.env,
       found: result.found,
       paid: result.paid,
-      orderStatus: result.paid ? "confirmed" : order.status,
+      orderStatus: latestStatus,
       paymentId: result.payment?.payment_id ? String(result.payment.payment_id) : undefined,
     });
   } catch {

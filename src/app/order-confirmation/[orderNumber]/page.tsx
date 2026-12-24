@@ -1,14 +1,29 @@
 import React from "react";
 import Link from "next/link";
-import { CheckCircle2, PackageSearch, ShoppingBag } from "lucide-react";
-import { readStore } from "@/server/db";
+import {
+  CheckCircle2,
+  Clock,
+  PackageSearch,
+  RotateCcw,
+  ShoppingBag,
+  XCircle,
+} from "lucide-react";
+import { mutateStore, readStore } from "@/server/db";
 import { getCurrentUser } from "@/server/auth";
+import { sendPaymentConfirmedEmail } from "@/server/email";
+import { checkMintpayPurchaseStatus, getMintpayConfig } from "@/server/mintpay";
+import { syncStockForStatusTransition } from "@/server/order-stock";
+import {
+  getPayHereConfig,
+  retrievePayHerePaymentByOrder,
+} from "@/server/payhere";
 import {
   formatDate,
   formatLKR,
   formatVariantLabel,
   ORDER_STATUS_META,
   PAYMENT_METHOD_LABELS,
+  requiresPaymentVerification,
 } from "@/lib/commerce";
 
 export const dynamic = "force-dynamic";
@@ -18,15 +33,20 @@ export default async function OrderConfirmationPage({
   searchParams,
 }: {
   params: Promise<{ orderNumber: string }>;
-  searchParams: Promise<{ email?: string }>;
+  searchParams: Promise<{
+    email?: string;
+    payhere?: string;
+    payments_lk?: string;
+    mintpay?: string;
+  }>;
 }) {
   const { orderNumber } = await params;
-  const { email } = await searchParams;
+  const { email, payhere, payments_lk, mintpay } = await searchParams;
 
   const store = await readStore();
   const user = await getCurrentUser();
 
-  const order = store.orders.find(
+  let order = store.orders.find(
     (o) => o.orderNumber.toUpperCase() === orderNumber.toUpperCase()
   );
 
@@ -61,21 +81,139 @@ export default async function OrderConfirmationPage({
     );
   }
 
+  // Handle payment gateway return statuses when order is still pending
+  const returnedFailed =
+    payhere === "cancelled" ||
+    payhere === "failed" ||
+    payments_lk === "cancelled" ||
+    payments_lk === "failed" ||
+    mintpay === "failed" ||
+    mintpay === "cancelled";
+
+  if (order.status === "pending" && returnedFailed) {
+    const failedOrder = await mutateStore((s) => {
+      const target = s.orders.find((o) => o.id === order!.id);
+      if (!target || target.status !== "pending") return null;
+      syncStockForStatusTransition(s, target, target.status, "failed");
+      target.status = "failed";
+      target.trackingNote = "Payment was not completed at the gateway. Order failed.";
+      target.updatedAt = new Date().toISOString();
+      return target;
+    });
+    if (failedOrder) {
+      order = failedOrder;
+    }
+  } else if (
+    order.status === "pending" &&
+    mintpay === "success" &&
+    order.paymentReference
+  ) {
+    const cfg = getMintpayConfig();
+    if (cfg.hasApiKey) {
+      try {
+        const res = await checkMintpayPurchaseStatus(order.paymentReference);
+        if (res.approved) {
+          const confirmed = await mutateStore((s) => {
+            const target = s.orders.find((o) => o.id === order!.id);
+            if (!target || target.status !== "pending") return null;
+            target.status = "confirmed";
+            target.trackingNote = `Mintpay payment approved (Ref ${target.paymentReference}). Queued for Kadawatha dispatch.`;
+            target.updatedAt = new Date().toISOString();
+            return target;
+          });
+          if (confirmed) {
+            order = confirmed;
+            await sendPaymentConfirmedEmail(confirmed);
+          }
+        }
+      } catch {
+        // Leave pending if Mintpay status lookup fails transiently
+      }
+    }
+  } else if (order.status === "pending" && payhere === "returned") {
+    const cfg = getPayHereConfig();
+    if (cfg.hasOAuthCredentials) {
+      try {
+        const res = await retrievePayHerePaymentByOrder(order.orderNumber);
+        if (res.paid) {
+          const confirmed = await mutateStore((s) => {
+            const target = s.orders.find((o) => o.id === order!.id);
+            if (!target || target.status !== "pending") return null;
+            target.status = "confirmed";
+            if (res.payment?.payment_id) {
+              target.paymentReference = String(res.payment.payment_id);
+            }
+            target.trackingNote = `PayHere payment verified (Ref ${res.payment?.payment_id ?? "PayHere"}). Queued for Kadawatha dispatch.`;
+            target.updatedAt = new Date().toISOString();
+            return target;
+          });
+          if (confirmed) {
+            order = confirmed;
+            await sendPaymentConfirmedEmail(confirmed);
+          }
+        }
+      } catch {
+        // Leave pending if PayHere Retrieval API fails transiently
+      }
+    }
+  }
+
   const statusMeta = ORDER_STATUS_META[order.status];
+  const isFailed = order.status === "failed" || order.status === "cancelled";
+  const isAwaitingPayment =
+    order.status === "pending" &&
+    requiresPaymentVerification(order.paymentMethod);
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 lg:py-16">
       <div className="rounded-[2rem] bg-white border border-sand p-6 sm:p-10 shadow-card space-y-8">
         <div className="text-center space-y-3 pb-6 border-b border-sand">
-          <div className="w-16 h-16 rounded-full bg-sage-light text-sage-dark mx-auto flex items-center justify-center">
-            <CheckCircle2 className="w-9 h-9" />
-          </div>
-          <span className="text-xs uppercase tracking-[0.22em] font-semibold text-sage-dark block">
-            Thank You For Choosing Adaredi
-          </span>
-          <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">
-            Order Confirmed!
-          </h1>
+          {isFailed ? (
+            <>
+              <div className="w-16 h-16 rounded-full bg-red-100 text-red-700 mx-auto flex items-center justify-center">
+                <XCircle className="w-9 h-9" />
+              </div>
+              <span className="text-xs uppercase tracking-[0.22em] font-semibold text-red-700 block">
+                Payment Not Completed
+              </span>
+              <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">
+                Order Failed
+              </h1>
+              <p className="text-sm text-muted max-w-md mx-auto">
+                Your payment did not complete, so this order was marked as
+                failed and no confirmation email was sent.
+              </p>
+            </>
+          ) : isAwaitingPayment ? (
+            <>
+              <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-800 mx-auto flex items-center justify-center">
+                <Clock className="w-9 h-9" />
+              </div>
+              <span className="text-xs uppercase tracking-[0.22em] font-semibold text-amber-800 block">
+                Payment Verification Pending
+              </span>
+              <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">
+                Awaiting Payment Completion
+              </h1>
+              <p className="text-sm text-muted max-w-md mx-auto">
+                We have reserved your order. Your order confirmation email will
+                be sent as soon as your payment is completed and verified.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="w-16 h-16 rounded-full bg-sage-light text-sage-dark mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-9 h-9" />
+              </div>
+              <span className="text-xs uppercase tracking-[0.22em] font-semibold text-sage-dark block">
+                Thank You For Choosing Adaredi
+              </span>
+              <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-ink">
+                Order Confirmed!
+              </h1>
+            </>
+          )}
+
           <p className="text-sm text-muted">
             Order Number:{" "}
             <strong className="text-ink font-mono text-base">
@@ -88,6 +226,9 @@ export default async function OrderConfirmationPage({
           >
             {statusMeta.label}
           </span>
+          {order.trackingNote && (
+            <p className="text-xs text-muted pt-1">{order.trackingNote}</p>
+          )}
         </div>
 
         {/* Items */}
@@ -95,9 +236,9 @@ export default async function OrderConfirmationPage({
           <h2 className="text-xs uppercase tracking-wider font-semibold text-muted">
             Items Ordered
           </h2>
-          {order.items.map((item) => (
+          {order.items.map((item, idx) => (
             <div
-              key={item.variantId}
+              key={`${item.variantId}-${idx}`}
               className="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-cream border border-sand/80"
             >
               <div className="flex items-center gap-3.5">
@@ -179,15 +320,25 @@ export default async function OrderConfirmationPage({
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-sand">
-          <Link
-            href={`/track-order?orderNumber=${encodeURIComponent(
-              order.orderNumber
-            )}&email=${encodeURIComponent(order.shippingAddress.email)}`}
-            className="flex-1 rounded-full bg-ink text-cream py-3.5 px-6 text-sm font-semibold text-center hover:bg-sage-dark transition inline-flex items-center justify-center gap-2"
-          >
-            <PackageSearch className="w-4 h-4" />
-            Track Delivery Progress
-          </Link>
+          {isFailed ? (
+            <Link
+              href="/shop"
+              className="flex-1 rounded-full bg-ink text-cream py-3.5 px-6 text-sm font-semibold text-center hover:bg-sage-dark transition inline-flex items-center justify-center gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Try Placing Order Again
+            </Link>
+          ) : (
+            <Link
+              href={`/track-order?orderNumber=${encodeURIComponent(
+                order.orderNumber
+              )}&email=${encodeURIComponent(order.shippingAddress.email)}`}
+              className="flex-1 rounded-full bg-ink text-cream py-3.5 px-6 text-sm font-semibold text-center hover:bg-sage-dark transition inline-flex items-center justify-center gap-2"
+            >
+              <PackageSearch className="w-4 h-4" />
+              Track Delivery Progress
+            </Link>
+          )}
           <Link
             href="/shop"
             className="flex-1 rounded-full border border-ink text-ink py-3.5 px-6 text-sm font-semibold text-center hover:bg-oat transition inline-flex items-center justify-center gap-2"
