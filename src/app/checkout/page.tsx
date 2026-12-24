@@ -45,7 +45,8 @@ export default function CheckoutPage() {
   const [postalCode, setPostalCode] = useState("");
   const [notes, setNotes] = useState("");
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("payments_lk");
   const [paymentReference, setPaymentReference] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -426,23 +427,6 @@ export default function CheckoutPage() {
                 <div className="space-y-3">
                   {[
                     {
-                      id: "cod" as const,
-                      icon: Banknote,
-                      brandLogo: null,
-                      badge: null,
-                      title: "Cash on Delivery (COD)",
-                      desc: "Pay in Sri Lankan Rupees when our courier hands over your parcel.",
-                    },
-                    {
-                      id: "payhere" as const,
-                      icon: CreditCard,
-                      brandLogo: <PayHereLogo size="md" variant="card" />,
-                      badge: "bg-blue-700 text-white",
-                      badgeText: "Sri Lanka Gateway",
-                      title: "PayHere Online Payment (Cards, LankaQR, FriMi, Genie)",
-                      desc: "Pay securely in LKR via Visa, Mastercard, Amex, Sampath Vishwa, Genie, FriMi, or eZ Cash.",
-                    },
-                    {
                       id: "payments_lk" as const,
                       icon: CreditCard,
                       brandLogo: (
@@ -475,12 +459,28 @@ export default function CheckoutPage() {
                       desc: "Pay 1/3 today and the rest over 60 days with zero interest via Koko.",
                     },
                     {
+                      id: "payhere" as const,
+                      icon: CreditCard,
+                      brandLogo: <PayHereLogo size="md" variant="card" />,
+                      badge: null,
+                      title: "PayHere Online Payment (Cards, LankaQR, FriMi, Genie)",
+                      desc: "Pay securely in LKR via Visa, Mastercard, Amex, Sampath Vishwa, Genie, FriMi, or eZ Cash.",
+                    },
+                    {
                       id: "bank_transfer" as const,
                       icon: Building2,
                       brandLogo: null,
                       badge: null,
                       title: "Direct Bank Transfer (Hatton National Bank)",
                       desc: "Transfer online via CEFTS/SLIPS to our HNB Kadawatha account and enter your reference number.",
+                    },
+                    {
+                      id: "cod" as const,
+                      icon: Banknote,
+                      brandLogo: null,
+                      badge: null,
+                      title: "Cash on Delivery (COD)",
+                      desc: "Pay in Sri Lankan Rupees when our courier hands over your parcel.",
                     },
                   ].map((opt) => (
                     <label
