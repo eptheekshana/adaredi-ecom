@@ -1,6 +1,6 @@
 # Adaredi.com — Bedding & Home Textiles E-Commerce Platform
 
-Full-stack TypeScript e-commerce web application for **[adaredi.com](https://adaredi.com)** (*ඇඳ රෙදි*), built with **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS**, and a **Node.js** REST API & atomic persistent data store.
+Full-stack TypeScript e-commerce web application for **[adaredi.com](https://adaredi.com)**, built with **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS**, and a **Node.js** REST API & atomic persistent data store.
 
 ## Key Features
 
