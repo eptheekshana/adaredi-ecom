@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  ALL_CHECKOUT_PAYMENT_METHODS,
   calculateShippingFee,
   isBnplPayment,
+  normalizeEnabledPaymentMethods,
   requiresPaymentVerification,
 } from "@/lib/commerce";
 import { getCurrentUser } from "@/server/auth";
@@ -80,6 +82,21 @@ export async function POST(req: NextRequest) {
     const parsed = OrderCreateSchema.parse(body);
 
     const createdOrder = await mutateStore((store) => {
+      const enabledMethods = normalizeEnabledPaymentMethods(
+        store.settings?.enabledPaymentMethods
+      );
+      const isCheckoutControlled = (
+        ALL_CHECKOUT_PAYMENT_METHODS as readonly string[]
+      ).includes(parsed.paymentMethod);
+      if (
+        isCheckoutControlled &&
+        !(enabledMethods as readonly string[]).includes(parsed.paymentMethod)
+      ) {
+        throw new OrderValidationError(
+          "The selected payment method is currently unavailable. Please choose another payment option."
+        );
+      }
+
       const resolvedItems: OrderItem[] = [];
       const variantMutations: Array<{
         stockRef: { stock: number };

@@ -181,5 +181,6 @@ export async function GET() {
     subscribers: sortedSubscribers,
     customers,
     reviews: sortedReviews,
+    settings: store.settings,
   });
 }

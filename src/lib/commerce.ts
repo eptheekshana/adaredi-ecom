@@ -1,5 +1,6 @@
 import type {
   BedSize,
+  CheckoutPaymentMethod,
   OrderStatus,
   PaymentMethod,
   Product,
@@ -271,6 +272,36 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   bank_transfer: "Direct Bank Transfer",
   card: "Visa / Mastercard Online",
 };
+
+export const ALL_CHECKOUT_PAYMENT_METHODS: readonly CheckoutPaymentMethod[] = [
+  "payments_lk",
+  "mintpay",
+  "koko",
+  "payhere",
+  "bank_transfer",
+  "cod",
+];
+
+export function normalizeEnabledPaymentMethods(
+  raw: unknown
+): CheckoutPaymentMethod[] {
+  if (!Array.isArray(raw)) {
+    return [...ALL_CHECKOUT_PAYMENT_METHODS];
+  }
+  const allowed = new Set<string>(ALL_CHECKOUT_PAYMENT_METHODS);
+  const picked = new Set<CheckoutPaymentMethod>();
+  for (const item of raw) {
+    const val = String(item);
+    if (allowed.has(val)) {
+      picked.add(val as CheckoutPaymentMethod);
+    }
+  }
+  if (picked.size === 0) {
+    return [...ALL_CHECKOUT_PAYMENT_METHODS];
+  }
+  // Return in canonical checkout display order
+  return ALL_CHECKOUT_PAYMENT_METHODS.filter((m) => picked.has(m));
+}
 
 export function isBnplPayment(method: string): boolean {
   return method === "mintpay" || method === "koko";

@@ -819,7 +819,102 @@ async function main() {
       headers: { Cookie: cookieHeader },
     });
     assert.equal(delProdRes.status, 200);
-    console.log("✓ Verified admin authentication, analytics, stock restore, promos, inbox, reviews, and product CRUD");
+
+    // Verify Admin Payment Method Visibility Controls (enable/disable payment methods)
+    const defaultPayRes = await fetch(`${BASE}/api/settings/payments`);
+    assert.equal(defaultPayRes.status, 200);
+    const defaultPayJson = await defaultPayRes.json();
+    assert.equal(
+      defaultPayJson.enabledPaymentMethods.length,
+      6,
+      "Expected all 6 checkout payment methods enabled by default"
+    );
+
+    const unauthPayPatch = await fetch(`${BASE}/api/admin/settings/payments`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabledPaymentMethods: ["cod"] }),
+    });
+    assert.equal(unauthPayPatch.status, 403, "Non-admin payment toggle must return 403");
+
+    const emptyPayPatch = await fetch(`${BASE}/api/admin/settings/payments`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({ enabledPaymentMethods: [] }),
+    });
+    assert.equal(emptyPayPatch.status, 400, "Disabling all payment methods must return 400");
+
+    const hideMintpayRes = await fetch(`${BASE}/api/admin/settings/payments`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        enabledPaymentMethods: ["payments_lk", "payhere", "bank_transfer", "cod"],
+      }),
+    });
+    assert.equal(hideMintpayRes.status, 200);
+
+    const filteredPayJson = await (
+      await fetch(`${BASE}/api/settings/payments`)
+    ).json();
+    assert.ok(
+      !filteredPayJson.enabledPaymentMethods.includes("mintpay") &&
+        !filteredPayJson.enabledPaymentMethods.includes("koko"),
+      "Disabled payment methods must be hidden from public settings API"
+    );
+
+    const blockedMethodOrderRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          {
+            productId: singleData.product.id,
+            variantId: queenVariant.id,
+            quantity: 1,
+          },
+        ],
+        shippingAddress: {
+          fullName: "Blocked Method Buyer",
+          email: "blocked@adaredi.com",
+          phone: "0771122334",
+          addressLine1: "10 Main St",
+          city: "Colombo",
+          district: "Colombo",
+        },
+        paymentMethod: "mintpay",
+      }),
+    });
+    assert.equal(
+      blockedMethodOrderRes.status,
+      400,
+      "Orders using a disabled payment method must be rejected with 400"
+    );
+
+    const restoreAllPayRes = await fetch(`${BASE}/api/admin/settings/payments`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        enabledPaymentMethods: [
+          "payments_lk",
+          "mintpay",
+          "koko",
+          "payhere",
+          "bank_transfer",
+          "cod",
+        ],
+      }),
+    });
+    assert.equal(restoreAllPayRes.status, 200);
+    console.log("✓ Verified admin authentication, analytics, stock restore, promos, inbox, reviews, payment toggles, and product CRUD");
 
     console.log("\nALL ADAREDI E-COMMERCE VERIFICATION CHECKS PASSED!");
   } catch (err) {

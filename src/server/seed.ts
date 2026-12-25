@@ -1,4 +1,5 @@
 import {
+  ALL_CHECKOUT_PAYMENT_METHODS,
   EXTRA_PILLOWCASE_PRICE,
   EXTRA_PILLOWCASE_SLUG,
   EXTRA_PILLOWCASE_VARIANT_ID,
@@ -1193,5 +1194,8 @@ export function createSeedData(): StoreData {
         subscribedAt: "2026-10-15T10:00:00.000Z",
       },
     ],
+    settings: {
+      enabledPaymentMethods: [...ALL_CHECKOUT_PAYMENT_METHODS],
+    },
   };
 }

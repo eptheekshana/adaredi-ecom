@@ -10,6 +10,7 @@ import type {
   PromoCode,
   Review,
   SheetStyle,
+  StoreSettings,
   UserRole,
 } from "@/server/types";
 
@@ -79,12 +80,14 @@ export interface DashboardPayload {
   subscribers: NewsletterSubscriber[];
   customers: AdminCustomer[];
   reviews: Review[];
+  settings: StoreSettings;
 }
 
 export type AdminTabId =
   | "overview"
   | "orders"
   | "products"
+  | "payments"
   | "inquiries"
   | "marketing";
 

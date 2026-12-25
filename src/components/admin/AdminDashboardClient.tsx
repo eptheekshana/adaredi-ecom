@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   BarChart3,
   Boxes,
+  CreditCard,
   Mail,
   Megaphone,
   Package,
@@ -14,12 +15,22 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { formatLKR, ORDER_STATUS_META } from "@/lib/commerce";
-import type { OrderStatus, PromoCode } from "@/server/types";
+import {
+  ALL_CHECKOUT_PAYMENT_METHODS,
+  formatLKR,
+  normalizeEnabledPaymentMethods,
+  ORDER_STATUS_META,
+} from "@/lib/commerce";
+import type {
+  CheckoutPaymentMethod,
+  OrderStatus,
+  PromoCode,
+} from "@/server/types";
 import { InquiriesTab } from "./InquiriesTab";
 import { MarketingTab } from "./MarketingTab";
 import { OrdersTab } from "./OrdersTab";
 import { OverviewTab } from "./OverviewTab";
+import { PaymentsTab } from "./PaymentsTab";
 import { ProductsTab } from "./ProductsTab";
 import type { AdminTabId, DashboardPayload, LowStockVariant } from "./types";
 
@@ -286,6 +297,35 @@ export function AdminDashboardClient() {
     }
   }
 
+  async function handleUpdatePaymentMethods(
+    nextMethods: CheckoutPaymentMethod[],
+    changedLabel?: string,
+    enabled?: boolean
+  ): Promise<boolean> {
+    const res = await fetch("/api/admin/settings/payments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabledPaymentMethods: nextMethods }),
+    });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      showToast(err.error || "Could not update payment methods.", "error");
+      return false;
+    }
+    if (changedLabel) {
+      showToast(
+        enabled
+          ? `Enabled ${changedLabel} at checkout`
+          : `Hidden ${changedLabel} from customers`,
+        enabled ? "success" : "info"
+      );
+    } else {
+      showToast("Enabled all checkout payment methods");
+    }
+    await loadDashboard(true);
+    return true;
+  }
+
   if (authLoading || (initialLoading && !data)) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center text-muted">
@@ -341,6 +381,12 @@ export function AdminDashboardClient() {
 
   if (!data) return null;
 
+  const enabledPaymentMethods = normalizeEnabledPaymentMethods(
+    data.settings?.enabledPaymentMethods
+  );
+  const hiddenPaymentCount =
+    ALL_CHECKOUT_PAYMENT_METHODS.length - enabledPaymentMethods.length;
+
   const tabs: Array<{
     id: AdminTabId;
     label: string;
@@ -365,6 +411,13 @@ export function AdminDashboardClient() {
       label: `Products (${data.products.length})`,
       icon: <Boxes className="w-3.5 h-3.5" />,
       badge: data.metrics.lowStockCount > 0 ? data.metrics.lowStockCount : undefined,
+      badgeTone: "amber",
+    },
+    {
+      id: "payments",
+      label: `Payment Methods (${enabledPaymentMethods.length}/${ALL_CHECKOUT_PAYMENT_METHODS.length})`,
+      icon: <CreditCard className="w-3.5 h-3.5" />,
+      badge: hiddenPaymentCount > 0 ? hiddenPaymentCount : undefined,
       badgeTone: "amber",
     },
     {
@@ -555,6 +608,13 @@ export function AdminDashboardClient() {
           onUpdateProduct={handleUpdateProduct}
           onDeleteProduct={handleDeleteProduct}
           onNotify={showToast}
+        />
+      )}
+
+      {tab === "payments" && (
+        <PaymentsTab
+          enabledPaymentMethods={enabledPaymentMethods}
+          onUpdatePaymentMethods={handleUpdatePaymentMethods}
         />
       )}
 

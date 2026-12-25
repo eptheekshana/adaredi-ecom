@@ -114,6 +114,12 @@ export type PaymentMethod =
   | "bank_transfer"
   | "card";
 
+export type CheckoutPaymentMethod = Exclude<PaymentMethod, "card">;
+
+export interface StoreSettings {
+  enabledPaymentMethods: CheckoutPaymentMethod[];
+}
+
 export interface OrderItem {
   productId: string;
   productSlug: string;
@@ -184,4 +190,5 @@ export interface StoreData {
   orders: Order[];
   inquiries: ContactInquiry[];
   subscribers: NewsletterSubscriber[];
+  settings: StoreSettings;
 }

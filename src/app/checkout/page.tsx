@@ -21,15 +21,17 @@ import {
   VisaLogo,
 } from "@/components/payments/PaymentLogos";
 import {
+  ALL_CHECKOUT_PAYMENT_METHODS,
   calculateShippingFee,
   formatLKR,
   formatVariantLabel,
   getRegularUnitPrice,
   getThreeInstallments,
   isBnplPayment,
+  normalizeEnabledPaymentMethods,
   SRI_LANKA_DISTRICTS,
 } from "@/lib/commerce";
-import type { Order, PaymentMethod } from "@/server/types";
+import type { CheckoutPaymentMethod, Order, PaymentMethod } from "@/server/types";
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -47,8 +49,42 @@ export default function CheckoutPage() {
 
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("payments_lk");
+  const [enabledPaymentMethods, setEnabledPaymentMethods] = useState<
+    CheckoutPaymentMethod[]
+  >(() => [...ALL_CHECKOUT_PAYMENT_METHODS]);
   const [paymentReference, setPaymentReference] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPaymentSettings() {
+      try {
+        const res = await fetch("/api/settings/payments", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          enabledPaymentMethods?: CheckoutPaymentMethod[];
+        };
+        if (!active) return;
+        const normalized = normalizeEnabledPaymentMethods(
+          json.enabledPaymentMethods
+        );
+        setEnabledPaymentMethods(normalized);
+        setPaymentMethod((prev) =>
+          (normalized as readonly string[]).includes(prev)
+            ? prev
+            : normalized[0]
+        );
+      } catch {
+        // Keep defaults if network request fails transiently
+      }
+    }
+    void loadPaymentSettings();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -473,7 +509,9 @@ export default function CheckoutPage() {
                       title: "Cash on Delivery (COD)",
                       desc: "Pay in Sri Lankan Rupees when our courier hands over your parcel.",
                     },
-                  ].map((opt) => (
+                  ]
+                    .filter((opt) => enabledPaymentMethods.includes(opt.id))
+                    .map((opt) => (
                     <label
                       key={opt.id}
                       className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition ${

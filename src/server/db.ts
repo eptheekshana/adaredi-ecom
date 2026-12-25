@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import mysql, { type Pool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
+import { normalizeEnabledPaymentMethods } from "@/lib/commerce";
 import { createSeedData } from "@/server/seed";
 import type {
   BedSize,
@@ -292,6 +293,14 @@ async function createMysqlTables(pool: Pool): Promise<void> {
       subscribed_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS adaredi_settings (
+      setting_key VARCHAR(100) PRIMARY KEY,
+      setting_value JSON NOT NULL,
+      updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `);
 }
 
 async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreData> {
@@ -306,6 +315,7 @@ async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreDat
     [revRows],
     [inqRows],
     [subRows],
+    [settingRows],
   ] = await Promise.all([
     db.query<RowDataPacket[]>("SELECT * FROM adaredi_collections ORDER BY sort_order ASC, id ASC"),
     db.query<RowDataPacket[]>("SELECT * FROM adaredi_products ORDER BY sort_order ASC, created_at DESC"),
@@ -317,6 +327,7 @@ async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreDat
     db.query<RowDataPacket[]>("SELECT * FROM adaredi_reviews ORDER BY created_at DESC"),
     db.query<RowDataPacket[]>("SELECT * FROM adaredi_contact_inquiries ORDER BY created_at DESC"),
     db.query<RowDataPacket[]>("SELECT * FROM adaredi_newsletter_subscribers ORDER BY subscribed_at DESC"),
+    db.query<RowDataPacket[]>("SELECT * FROM adaredi_settings"),
   ]);
 
   const variantsByProduct = new Map<string, ProductVariant[]>();
@@ -474,6 +485,13 @@ async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreDat
     subscribedAt: fromMysqlDateTime(r.subscribed_at),
   }));
 
+  const paymentSettingRow = settingRows.find(
+    (r) => String(r.setting_key) === "enabled_payment_methods"
+  );
+  const rawPaymentMethods = paymentSettingRow
+    ? parseJsonArray(paymentSettingRow.setting_value)
+    : undefined;
+
   return {
     collections,
     products,
@@ -483,6 +501,9 @@ async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreDat
     orders,
     inquiries,
     subscribers,
+    settings: {
+      enabledPaymentMethods: normalizeEnabledPaymentMethods(rawPaymentMethods),
+    },
   };
 }
 
@@ -821,6 +842,19 @@ async function writeRelationalStore(
     await conn.query("DELETE FROM adaredi_newsletter_subscribers");
   }
 
+  // 9. Store settings
+  const normalizedMethods = normalizeEnabledPaymentMethods(
+    data.settings?.enabledPaymentMethods
+  );
+  await conn.query(
+    `INSERT INTO adaredi_settings (setting_key, setting_value, updated_at)
+     VALUES ('enabled_payment_methods', ?, ?)
+     ON DUPLICATE KEY UPDATE
+       setting_value = VALUES(setting_value),
+       updated_at = VALUES(updated_at)`,
+    [JSON.stringify(normalizedMethods), toMysqlDateTime()]
+  );
+
   // Prune removed collections after products are updated/deleted
   const collectionIds = data.collections.map((c) => c.id);
   if (collectionIds.length > 0) {
@@ -873,7 +907,13 @@ let writeChain: Promise<unknown> = Promise.resolve();
 async function ensureStoreFile(filePath: string): Promise<StoreData> {
   try {
     const raw = await fs.readFile(filePath, "utf8");
-    return JSON.parse(raw) as StoreData;
+    const parsed = JSON.parse(raw) as StoreData;
+    parsed.settings = {
+      enabledPaymentMethods: normalizeEnabledPaymentMethods(
+        parsed.settings?.enabledPaymentMethods
+      ),
+    };
+    return parsed;
   } catch {
     const seed = createSeedData();
     await fs.mkdir(path.dirname(filePath), { recursive: true });
