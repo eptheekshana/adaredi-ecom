@@ -406,7 +406,19 @@ async function main() {
       `Expected Mintpay Twill Single Flat to charge regular price ${twillSingleFlat.compareAtPrice}, got ${bnplTwillOrder.subtotal}`
     );
     assert.equal(bnplTwillOrder.shippingFee, 420, "Expected Colombo delivery fee Rs. 420");
-    console.log("✓ Verified Twill discount excluded for Mintpay/Koko & Colombo Rs. 420 / Islandwide Rs. 500");
+
+    const mpInitRes = await fetch(`${BASE}/api/mintpay/checkout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        orderNumber: bnplTwillOrder.orderNumber,
+        email: "bnpl-test@adaredi.com",
+      }),
+    });
+    assert.ok(mpInitRes.status === 200 || mpInitRes.status === 502);
+    const mpInitRaw = await mpInitRes.text();
+    assert.ok(!mpInitRaw.includes("_secrets"), "Mintpay secrets must never be exposed");
+    console.log("✓ Verified Mintpay API v2 checkout init, Twill discount exclusion, and Colombo Rs. 420 / Islandwide Rs. 500");
 
     // 5. Submit Review, Contact Inquiry, and Newsletter
     const revRes = await fetch(

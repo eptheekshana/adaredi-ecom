@@ -199,45 +199,27 @@ export default function CheckoutPage() {
             email: data.order.shippingAddress.email,
           }),
         });
-        const mpData = (await mpRes.json()) as {
-          mode?: "hosted" | "pending_merchant_id";
+        const mpData = (await mpRes.json().catch(() => ({}))) as {
+          mode?: "hosted" | "pending_credentials";
           purchaseId?: string;
-          loginUrl?: string;
+          checkoutUrl?: string;
+          message?: string;
           error?: string;
         };
 
-        if (mpRes.ok && mpData.mode === "hosted" && mpData.purchaseId && mpData.loginUrl) {
+        if (mpRes.ok && mpData.mode === "hosted" && mpData.checkoutUrl) {
           clearCart();
           showToast(`Redirecting to Mintpay for ${data.order.orderNumber}...`);
-          const form = document.createElement("form");
-          form.method = "POST";
-          form.action = mpData.loginUrl;
-          const input = document.createElement("input");
-          input.type = "hidden";
-          input.name = "purchase_id";
-          input.value = mpData.purchaseId;
-          form.appendChild(input);
-          document.body.appendChild(form);
-          form.submit();
+          window.location.href = mpData.checkoutUrl;
           return;
         }
 
-        clearCart();
-        if (mpData.mode === "pending_merchant_id") {
-          showToast(
-            `Order ${data.order.orderNumber} placed (Mintpay ready, awaiting Merchant ID in .env.local).`
-          );
-        } else {
-          showToast(
-            mpData.error ||
-              `Order ${data.order.orderNumber} saved, but Mintpay redirect failed. Please retry from your order page.`,
-            "error"
-          );
-        }
-        router.push(
-          `/order-confirmation/${data.order.orderNumber}?email=${encodeURIComponent(
-            data.order.shippingAddress.email
-          )}&mintpay=${mpData.mode === "pending_merchant_id" ? "pending" : "failed"}`
+        // Keep cart intact if Mintpay could not open so the shopper can retry or choose another method
+        showToast(
+          mpData.error ||
+            mpData.message ||
+            "Unable to redirect to Mintpay checkout right now. Please try again or select another payment method.",
+          "error"
         );
         return;
       }

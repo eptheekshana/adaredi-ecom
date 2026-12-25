@@ -30,9 +30,9 @@ export async function GET(req: NextRequest) {
   }
 
   const cfg = getMintpayConfig();
-  if (!cfg.hasApiKey || !order.paymentReference) {
+  if (!cfg.ready || !order.paymentReference) {
     return NextResponse.json({
-      configured: cfg.hasApiKey,
+      configured: cfg.ready,
       approved: order.status === "confirmed",
       orderStatus: order.status,
     });
@@ -40,19 +40,24 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await checkMintpayPurchaseStatus(order.paymentReference);
-    const normalizedRaw = result.rawStatus.trim().toLowerCase();
-    const isFailed =
-      !result.approved &&
-      ["failed", "rejected", "cancelled", "canceled", "declined", "expired"].includes(
-        normalizedRaw
-      );
-
     let latestStatus = order.status;
 
-    if (result.approved && (order.status === "pending" || order.status === "failed")) {
+    const amountValid =
+      result.amount === null || Math.abs(result.amount - order.total) <= 0.05;
+
+    // Only "Approved" is a terminal signal on Mintpay v2 `status-purchase`
+    // (Mintpay also returns "Rejected" for sessions that are still in progress).
+    if (
+      result.approved &&
+      amountValid &&
+      (order.status === "pending" || order.status === "failed")
+    ) {
       const confirmedOrder = await mutateStore((s) => {
         const target = s.orders.find((o) => o.orderNumber === order.orderNumber);
-        if (!target || (target.status !== "pending" && target.status !== "failed")) {
+        if (
+          !target ||
+          (target.status !== "pending" && target.status !== "failed")
+        ) {
           return null;
         }
         try {
@@ -69,25 +74,12 @@ export async function GET(req: NextRequest) {
         latestStatus = confirmedOrder.status;
         await sendPaymentConfirmedEmail(confirmedOrder);
       }
-    } else if (isFailed && order.status === "pending") {
-      const failedOrder = await mutateStore((s) => {
-        const target = s.orders.find((o) => o.orderNumber === order.orderNumber);
-        if (!target || target.status !== "pending") return null;
-        syncStockForStatusTransition(s, target, target.status, "failed");
-        target.status = "failed";
-        target.trackingNote = `Mintpay payment failed (${result.rawStatus}).`;
-        target.updatedAt = new Date().toISOString();
-        return target;
-      });
-      if (failedOrder) {
-        latestStatus = failedOrder.status;
-      }
     }
 
     return NextResponse.json({
       configured: true,
       env: cfg.env,
-      approved: result.approved,
+      approved: result.approved && amountValid,
       rawStatus: result.rawStatus,
       orderStatus: latestStatus,
     });

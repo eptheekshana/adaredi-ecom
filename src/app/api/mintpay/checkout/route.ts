@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { mutateStore, readStore } from "@/server/db";
 import { createMintpayPurchase } from "@/server/mintpay";
+import { syncStockForStatusTransition } from "@/server/order-stock";
 
 export const runtime = "nodejs";
 
@@ -10,7 +11,23 @@ const CheckoutInitSchema = z.object({
   email: z.string().email(),
 });
 
+async function markOrderFailedAndRestoreStock(
+  orderNumber: string,
+  reason: string
+): Promise<void> {
+  await mutateStore((s) => {
+    const target = s.orders.find((o) => o.orderNumber === orderNumber);
+    if (!target || target.status !== "pending") return;
+    syncStockForStatusTransition(s, target, target.status, "failed");
+    target.status = "failed";
+    target.trackingNote = reason;
+    target.updatedAt = new Date().toISOString();
+  });
+}
+
 export async function POST(req: NextRequest) {
+  let targetOrderNumber: string | null = null;
+
   try {
     const body = await req.json();
     const parsed = CheckoutInitSchema.parse(body);
@@ -28,6 +45,8 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     }
+
+    targetOrderNumber = order.orderNumber;
 
     const appOrigin =
       process.env.NEXT_PUBLIC_APP_URL ||
@@ -52,8 +71,14 @@ export async function POST(req: NextRequest) {
           target.updatedAt = new Date().toISOString();
         }
       });
+      return NextResponse.json(session);
     }
 
+    // Credentials are not configured on the server: release reserved stock cleanly
+    await markOrderFailedAndRestoreStock(
+      order.orderNumber,
+      "Mintpay checkout could not start because Mintpay credentials are not configured."
+    );
     return NextResponse.json(session);
   } catch (err) {
     if (err instanceof z.ZodError) {
@@ -66,6 +91,12 @@ export async function POST(req: NextRequest) {
       err instanceof Error
         ? err.message
         : "Unable to initialize Mintpay checkout session.";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    if (targetOrderNumber) {
+      await markOrderFailedAndRestoreStock(
+        targetOrderNumber,
+        `Mintpay session initialization failed: ${msg}`
+      );
+    }
+    return NextResponse.json({ error: msg }, { status: 502 });
   }
 }

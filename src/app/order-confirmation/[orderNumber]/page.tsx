@@ -82,15 +82,58 @@ export default async function OrderConfirmationPage({
   }
 
   // Handle payment gateway return statuses when order is still pending
-  const returnedFailed =
+  const isMintpayReturn = Boolean(mintpay);
+  if (order.status === "pending" && isMintpayReturn) {
+    const cfg = getMintpayConfig();
+    let verifiedApproved = false;
+    if (cfg.ready && order.paymentReference) {
+      try {
+        const res = await checkMintpayPurchaseStatus(order.paymentReference);
+        const amountValid =
+          res.amount === null || Math.abs(res.amount - order.total) <= 0.05;
+        if (res.approved && amountValid) {
+          const confirmed = await mutateStore((s) => {
+            const target = s.orders.find((o) => o.id === order!.id);
+            if (!target || target.status !== "pending") return null;
+            target.status = "confirmed";
+            target.trackingNote = `Mintpay payment approved (Ref ${target.paymentReference}). Queued for Kadawatha dispatch.`;
+            target.updatedAt = new Date().toISOString();
+            return target;
+          });
+          if (confirmed) {
+            order = confirmed;
+            verifiedApproved = true;
+            await sendPaymentConfirmedEmail(confirmed);
+          }
+        }
+      } catch {
+        // Leave pending if Mintpay status lookup fails transiently on success return
+      }
+    }
+
+    if (!verifiedApproved && (mintpay === "failed" || mintpay === "cancelled")) {
+      const failedOrder = await mutateStore((s) => {
+        const target = s.orders.find((o) => o.id === order!.id);
+        if (!target || target.status !== "pending") return null;
+        syncStockForStatusTransition(s, target, target.status, "failed");
+        target.status = "failed";
+        target.trackingNote = "Mintpay payment was not completed. Order failed.";
+        target.updatedAt = new Date().toISOString();
+        return target;
+      });
+      if (failedOrder) {
+        order = failedOrder;
+      }
+    }
+  }
+
+  const returnedOtherGatewayFailed =
     payhere === "cancelled" ||
     payhere === "failed" ||
     payments_lk === "cancelled" ||
-    payments_lk === "failed" ||
-    mintpay === "failed" ||
-    mintpay === "cancelled";
+    payments_lk === "failed";
 
-  if (order.status === "pending" && returnedFailed) {
+  if (order.status === "pending" && returnedOtherGatewayFailed) {
     const failedOrder = await mutateStore((s) => {
       const target = s.orders.find((o) => o.id === order!.id);
       if (!target || target.status !== "pending") return null;
@@ -102,33 +145,6 @@ export default async function OrderConfirmationPage({
     });
     if (failedOrder) {
       order = failedOrder;
-    }
-  } else if (
-    order.status === "pending" &&
-    mintpay === "success" &&
-    order.paymentReference
-  ) {
-    const cfg = getMintpayConfig();
-    if (cfg.hasApiKey) {
-      try {
-        const res = await checkMintpayPurchaseStatus(order.paymentReference);
-        if (res.approved) {
-          const confirmed = await mutateStore((s) => {
-            const target = s.orders.find((o) => o.id === order!.id);
-            if (!target || target.status !== "pending") return null;
-            target.status = "confirmed";
-            target.trackingNote = `Mintpay payment approved (Ref ${target.paymentReference}). Queued for Kadawatha dispatch.`;
-            target.updatedAt = new Date().toISOString();
-            return target;
-          });
-          if (confirmed) {
-            order = confirmed;
-            await sendPaymentConfirmedEmail(confirmed);
-          }
-        }
-      } catch {
-        // Leave pending if Mintpay status lookup fails transiently
-      }
     }
   } else if (order.status === "pending" && payhere === "returned") {
     const cfg = getPayHereConfig();
