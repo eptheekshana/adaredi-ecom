@@ -206,6 +206,10 @@ export default async function HomePage() {
                   <Check className="w-4 h-4 text-emerald-400" />
                   <span>Includes 1 Bedsheet &amp; 2 Pillow Cases</span>
                 </li>
+                <li className="flex items-center gap-2">
+                  <Check className="w-4 h-4 text-emerald-400" />
+                  <span>Extra Matching Pillow Cases: Rs. 250 (Each)</span>
+                </li>
               </ul>
             </div>
 
@@ -218,10 +222,10 @@ export default async function HomePage() {
                 <ArrowUpRight className="w-4 h-4" />
               </Link>
               <Link
-                href="/size-guide"
+                href="/products/extra-matching-pillow-case"
                 className="text-xs font-semibold text-zinc-400 hover:text-white underline underline-offset-4"
               >
-                Compare Dimensions
+                + Extra Pillow Cases (Rs. 250)
               </Link>
             </div>
           </div>

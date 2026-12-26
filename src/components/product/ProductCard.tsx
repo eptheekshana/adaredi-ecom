@@ -97,7 +97,7 @@ export function ProductCard({ product }: { product: Product }) {
             {product.fabricTier === "fully-cotton"
               ? "100% Cotton"
               : product.isAccessory
-                ? "Rs. 220 Add-On"
+                ? "From Rs. 220 Add-On"
                 : "Twill • Rs. 100 Off"}
           </span>
           {isOutOfStock && (

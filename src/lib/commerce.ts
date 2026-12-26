@@ -1,14 +1,71 @@
 import type {
   BedSize,
   CheckoutPaymentMethod,
+  FabricTier,
   OrderStatus,
   PaymentMethod,
   Product,
 } from "@/server/types";
 
 export const EXTRA_PILLOWCASE_PRICE = 220;
+export const TWILL_EXTRA_PILLOWCASE_PRICE = 220;
+export const FULLY_COTTON_EXTRA_PILLOWCASE_PRICE = 250;
+export const MAX_EXTRA_PILLOWCASES_PER_DESIGN = 3;
 export const EXTRA_PILLOWCASE_SLUG = "extra-matching-pillow-case";
 export const EXTRA_PILLOWCASE_VARIANT_ID = "epc-standard-each";
+export const EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID = "epc-fully-cotton-each";
+export const ADAREDI_WHATSAPP_NUMBER = "94789545620";
+
+export function getExtraPillowcasePrice(fabricTier: FabricTier): number {
+  return fabricTier === "fully-cotton"
+    ? FULLY_COTTON_EXTRA_PILLOWCASE_PRICE
+    : TWILL_EXTRA_PILLOWCASE_PRICE;
+}
+
+export function getExtraPillowcaseVariantMeta(fabricTier: FabricTier): {
+  variantId: string;
+  sku: string;
+  price: number;
+  tierLabel: string;
+} {
+  if (fabricTier === "fully-cotton") {
+    return {
+      variantId: EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID,
+      sku: "ADR-EPC-FC-EA",
+      price: FULLY_COTTON_EXTRA_PILLOWCASE_PRICE,
+      tierLabel: "100% Cotton",
+    };
+  }
+  return {
+    variantId: EXTRA_PILLOWCASE_VARIANT_ID,
+    sku: "ADR-EPC-EA",
+    price: TWILL_EXTRA_PILLOWCASE_PRICE,
+    tierLabel: "Twill Cotton",
+  };
+}
+
+export function buildExtraPillowcaseWhatsAppUrl(
+  designName: string,
+  fabricTier?: FabricTier
+): string {
+  const tierText =
+    fabricTier === "fully-cotton"
+      ? "100% Fully Cotton (Rs. 250 each)"
+      : fabricTier === "twill-cotton"
+        ? "Twill Cotton (Rs. 220 each)"
+        : "";
+  const msg = `Hi Adaredi, I would like to check stock availability for more than ${MAX_EXTRA_PILLOWCASES_PER_DESIGN} extra matching pillow cases for "${designName}"${tierText ? ` (${tierText})` : ""}.`;
+  return `https://wa.me/${ADAREDI_WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+}
+
+export function getCartLineKey(item: {
+  variantId: string;
+  designProductId?: string;
+}): string {
+  return item.designProductId
+    ? `${item.variantId}::${item.designProductId}`
+    : item.variantId;
+}
 
 export interface OfficialSizePricingRow {
   size: Exclude<BedSize, "Standard">;

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
@@ -14,10 +15,14 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { KokoLogo, MintpayLogo } from "@/components/payments/PaymentLogos";
 import {
+  buildExtraPillowcaseWhatsAppUrl,
   calculateShippingFee,
+  EXTRA_PILLOWCASE_SLUG,
   formatLKR,
   formatVariantLabel,
+  getCartLineKey,
   getThreeInstallments,
+  MAX_EXTRA_PILLOWCASES_PER_DESIGN,
   SRI_LANKA_DISTRICTS,
 } from "@/lib/commerce";
 
@@ -75,84 +80,111 @@ export default function CartPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
         {/* Cart Items */}
         <div className="lg:col-span-8 space-y-4">
-          {items.map((item) => (
-            <div
-              key={item.variantId}
-              className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5 rounded-3xl bg-white border border-sand shadow-card"
-            >
-              <Link
-                href={`/products/${item.productSlug}`}
-                className="w-24 h-24 rounded-2xl overflow-hidden bg-oat shrink-0 border border-sand"
+          {items.map((item) => {
+            const lineKey = getCartLineKey(item);
+            const isExtraPillow =
+              Boolean(item.isExtraPillowcase) ||
+              item.productSlug === EXTRA_PILLOWCASE_SLUG;
+            const atExtraLimit =
+              isExtraPillow &&
+              item.quantity >= MAX_EXTRA_PILLOWCASES_PER_DESIGN;
+            const linkSlug = item.designProductSlug || item.productSlug;
+
+            return (
+              <div
+                key={lineKey}
+                className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 sm:p-5 rounded-3xl bg-white border border-sand shadow-card"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.image}
-                  alt={item.productName}
-                  className="w-full h-full object-cover"
-                />
-              </Link>
-
-              <div className="flex-1 min-w-0">
                 <Link
-                  href={`/products/${item.productSlug}`}
-                  className="font-serif text-xl font-semibold text-ink hover:text-sage-dark"
+                  href={`/products/${linkSlug}`}
+                  className="w-24 h-24 rounded-2xl overflow-hidden bg-oat shrink-0 border border-sand"
                 >
-                  {item.productName}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.image}
+                    alt={item.productName}
+                    className="w-full h-full object-cover"
+                  />
                 </Link>
-                <p className="text-xs text-muted mt-1">
-                  Option:{" "}
-                  <strong className="text-ink">
-                    {formatVariantLabel(item.size, item.sheetStyle)}
-                  </strong>{" "}
-                  • SKU: {item.sku}
-                </p>
-                <p className="text-sm font-semibold text-sage-dark mt-1">
-                  {formatLKR(item.unitPrice)} each
-                </p>
-              </div>
 
-              <div className="flex items-center justify-between sm:justify-end gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-sand/60">
-                <div className="inline-flex items-center rounded-full border border-sand bg-cream">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateQuantity(item.variantId, item.quantity - 1)
-                    }
-                    className="p-2 text-ink hover:text-sage-dark"
-                    aria-label="Decrease"
+                <div className="flex-1 min-w-0">
+                  <Link
+                    href={`/products/${linkSlug}`}
+                    className="font-serif text-xl font-semibold text-ink hover:text-sage-dark"
                   >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-3 text-sm font-bold text-ink">
-                    {item.quantity}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateQuantity(item.variantId, item.quantity + 1)
-                    }
-                    className="p-2 text-ink hover:text-sage-dark"
-                    aria-label="Increase"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
+                    {item.productName}
+                  </Link>
+                  <p className="text-xs text-muted mt-1">
+                    Option:{" "}
+                    <strong className="text-ink">
+                      {formatVariantLabel(item.size, item.sheetStyle)}
+                    </strong>{" "}
+                    • SKU: {item.sku}
+                  </p>
+                  <p className="text-sm font-semibold text-sage-dark mt-1">
+                    {formatLKR(item.unitPrice)} each
+                  </p>
+                  {atExtraLimit && (
+                    <p className="text-xs text-muted mt-1.5 flex flex-wrap items-center gap-2">
+                      <span>
+                        Max {MAX_EXTRA_PILLOWCASES_PER_DESIGN} per design
+                        online.
+                      </span>
+                      <a
+                        href={buildExtraPillowcaseWhatsAppUrl(
+                          item.designProductName || item.productName
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-[#1F8A4C] hover:underline"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        Ask stock on WhatsApp for more
+                      </a>
+                    </p>
+                  )}
                 </div>
 
-                <span className="text-base font-bold text-ink min-w-[95px] text-right">
-                  {formatLKR(item.unitPrice * item.quantity)}
-                </span>
+                <div className="flex items-center justify-between sm:justify-end gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-sand/60">
+                  <div className="inline-flex items-center rounded-full border border-sand bg-cream">
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(lineKey, item.quantity - 1)}
+                      className="p-2 text-ink hover:text-sage-dark"
+                      aria-label="Decrease"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-3 text-sm font-bold text-ink">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={item.quantity >= item.maxStock}
+                      onClick={() => updateQuantity(lineKey, item.quantity + 1)}
+                      className="p-2 text-ink hover:text-sage-dark disabled:opacity-30"
+                      aria-label="Increase"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => removeItem(item.variantId)}
-                  className="p-2 text-muted hover:text-rose-600"
-                  aria-label="Remove item"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                  <span className="text-base font-bold text-ink min-w-[95px] text-right">
+                    {formatLKR(item.unitPrice * item.quantity)}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => removeItem(lineKey)}
+                    className="p-2 text-muted hover:text-rose-600"
+                    aria-label="Remove item"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Summary Sidebar */}

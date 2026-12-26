@@ -24,6 +24,7 @@ import {
   calculateShippingFee,
   formatLKR,
   formatVariantLabel,
+  getCartLineKey,
   getRegularUnitPrice,
   getThreeInstallments,
   isBnplPayment,
@@ -121,6 +122,7 @@ export default function CheckoutPage() {
             productId: i.productId,
             variantId: i.variantId,
             quantity: i.quantity,
+            ...(i.designProductId ? { designProductId: i.designProductId } : {}),
           })),
           shippingAddress: {
             fullName,
@@ -714,7 +716,7 @@ export default function CheckoutPage() {
                 <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                   {items.map((item) => (
                     <div
-                      key={item.variantId}
+                      key={getCartLineKey(item)}
                       className="flex items-center justify-between gap-3 text-sm"
                     >
                       <div className="flex items-center gap-3 min-w-0">

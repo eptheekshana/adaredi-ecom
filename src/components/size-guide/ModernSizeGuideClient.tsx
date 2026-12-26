@@ -12,7 +12,9 @@ import {
 import {
   EXTRA_PILLOWCASE_PRICE,
   formatLKR,
+  FULLY_COTTON_EXTRA_PILLOWCASE_PRICE,
   FULLY_COTTON_SPEC,
+  MAX_EXTRA_PILLOWCASES_PER_DESIGN,
   TWILL_COTTON_SPEC,
 } from "@/lib/commerce";
 
@@ -329,6 +331,22 @@ export function ModernSizeGuideClient() {
                   </tbody>
                 </table>
               </div>
+
+              <div className="px-6 py-4 bg-zinc-50 border-t border-zinc-200 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span className="inline-flex items-center gap-2 font-bold text-zinc-950">
+                  <Sparkles className="w-4 h-4 text-emerald-700" />
+                  Extra Matching Pillow Case:{" "}
+                  {formatLKR(FULLY_COTTON_EXTRA_PILLOWCASE_PRICE)} (Each • Max{" "}
+                  {MAX_EXTRA_PILLOWCASES_PER_DESIGN} per design online)
+                </span>
+                <Link
+                  href="/products/extra-matching-pillow-case"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-900 hover:underline"
+                >
+                  <span>Order Extra Pillow Cases</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
           </section>
         )}
@@ -417,7 +435,8 @@ export function ModernSizeGuideClient() {
                 <span className="inline-flex items-center gap-2 font-bold text-zinc-950">
                   <Sparkles className="w-4 h-4 text-emerald-700" />
                   Extra Matching Pillow Case: {formatLKR(EXTRA_PILLOWCASE_PRICE)}{" "}
-                  (Each)
+                  (Each • Max {MAX_EXTRA_PILLOWCASES_PER_DESIGN} per design
+                  online)
                 </span>
                 <Link
                   href="/products/extra-matching-pillow-case"

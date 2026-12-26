@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Check,
   Heart,
+  MessageCircle,
   Minus,
   Plus,
   Ruler,
@@ -18,14 +19,16 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { KokoLogo, MintpayLogo } from "@/components/payments/PaymentLogos";
 import {
-  EXTRA_PILLOWCASE_PRICE,
+  buildExtraPillowcaseWhatsAppUrl,
   EXTRA_PILLOWCASE_SLUG,
-  EXTRA_PILLOWCASE_VARIANT_ID,
   formatDate,
   formatLKR,
   formatVariantLabel,
   FULLY_COTTON_SPEC,
+  getCartLineKey,
+  getExtraPillowcaseVariantMeta,
   getThreeInstallments,
+  MAX_EXTRA_PILLOWCASES_PER_DESIGN,
   TWILL_COTTON_SPEC,
 } from "@/lib/commerce";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -42,7 +45,7 @@ export function ProductDetailClient({
   initialReviews,
   relatedProducts,
 }: ProductDetailClientProps) {
-  const { addItem, toggleWishlist, isWishlisted, showToast } = useStore();
+  const { items, addItem, toggleWishlist, isWishlisted, showToast } = useStore();
   const saved = isWishlisted(product.id);
 
   const hasSheetStyles = useMemo(
@@ -64,6 +67,10 @@ export function ProductDetailClient({
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [extraPillowQty, setExtraPillowQty] = useState(0);
+  const [selectedAccessoryVariantId, setSelectedAccessoryVariantId] = useState(
+    product.variants[0]?.id || ""
+  );
+  const [askWhatsappHighlight, setAskWhatsappHighlight] = useState(false);
   const [sizeModalOpen, setSizeModalOpen] = useState(false);
 
   // Reviews state
@@ -82,23 +89,93 @@ export function ProductDetailClient({
     return product.variants.filter((v) => v.sheetStyle === selectedStyle);
   }, [hasSheetStyles, product.variants, selectedStyle]);
 
-  const selectedVariant =
-    variantsForStyle.find((v) => v.size === selectedSize) ||
-    variantsForStyle[0] ||
-    product.variants[0];
+  const selectedVariant = product.isAccessory
+    ? product.variants.find((v) => v.id === selectedAccessoryVariantId) ||
+      product.variants[0]
+    : variantsForStyle.find((v) => v.size === selectedSize) ||
+      variantsForStyle[0] ||
+      product.variants[0];
+
+  const extraPillowMeta = getExtraPillowcaseVariantMeta(product.fabricTier);
+  const extraLineKey = getCartLineKey({
+    variantId: extraPillowMeta.variantId,
+    designProductId: product.id,
+  });
+  const existingExtraInCart = useMemo(() => {
+    if (product.isAccessory) {
+      const found = items.find(
+        (i) => !i.designProductId && i.variantId === selectedVariant?.id
+      );
+      return found ? found.quantity : 0;
+    }
+    const found = items.find((i) => getCartLineKey(i) === extraLineKey);
+    return found ? found.quantity : 0;
+  }, [extraLineKey, items, product.isAccessory, selectedVariant?.id]);
+
+  const remainingExtraAllowance = Math.max(
+    0,
+    MAX_EXTRA_PILLOWCASES_PER_DESIGN - existingExtraInCart
+  );
+  const clampedExtraQty = Math.min(extraPillowQty, remainingExtraAllowance);
+  const maxMainQuantity =
+    product.slug === EXTRA_PILLOWCASE_SLUG
+      ? Math.min(
+          selectedVariant.stock,
+          Math.max(1, MAX_EXTRA_PILLOWCASES_PER_DESIGN - existingExtraInCart)
+        )
+      : selectedVariant.stock;
 
   const totalActionPrice =
-    selectedVariant.price * quantity +
-    extraPillowQty * EXTRA_PILLOWCASE_PRICE;
+    selectedVariant.price * quantity + clampedExtraQty * extraPillowMeta.price;
+
+  function buildExtraPillowCartItem() {
+    return {
+      productId: "prod-13",
+      productSlug: EXTRA_PILLOWCASE_SLUG,
+      productName: `Extra Matching Pillow Case (${extraPillowMeta.tierLabel} - ${product.name})`,
+      image: product.images[0] || `/images/products/${EXTRA_PILLOWCASE_SLUG}-1.svg`,
+      variantId: extraPillowMeta.variantId,
+      size: "Standard" as BedSize,
+      sheetStyle: "Each" as SheetStyle,
+      sku: extraPillowMeta.sku,
+      unitPrice: extraPillowMeta.price,
+      maxStock: MAX_EXTRA_PILLOWCASES_PER_DESIGN,
+      designProductId: product.id,
+      designProductSlug: product.slug,
+      designProductName: product.name,
+      isExtraPillowcase: true,
+    };
+  }
+
+  function handleAddExtraPillowcasesOnly() {
+    if (clampedExtraQty <= 0 || product.isAccessory) return;
+    addItem(buildExtraPillowCartItem(), clampedExtraQty);
+    setExtraPillowQty(0);
+  }
 
   function handleAddToCart() {
     if (selectedVariant.stock <= 0) return;
+
+    if (
+      product.slug === EXTRA_PILLOWCASE_SLUG &&
+      existingExtraInCart >= MAX_EXTRA_PILLOWCASES_PER_DESIGN
+    ) {
+      setAskWhatsappHighlight(true);
+      showToast(
+        `Maximum ${MAX_EXTRA_PILLOWCASES_PER_DESIGN} extra pillow cases per design online. Tap WhatsApp to check stock for more!`,
+        "info"
+      );
+      return;
+    }
 
     addItem(
       {
         productId: product.id,
         productSlug: product.slug,
-        productName: product.name,
+        productName:
+          product.slug === EXTRA_PILLOWCASE_SLUG && selectedVariant.bedSize
+            ? `${product.name} - ${selectedVariant.bedSize}`
+            : product.name,
         image: product.images[0],
         variantId: selectedVariant.id,
         size: selectedVariant.size,
@@ -106,27 +183,17 @@ export function ProductDetailClient({
         sku: selectedVariant.sku,
         unitPrice: selectedVariant.price,
         regularUnitPrice: selectedVariant.compareAtPrice,
-        maxStock: selectedVariant.stock,
+        maxStock:
+          product.slug === EXTRA_PILLOWCASE_SLUG
+            ? MAX_EXTRA_PILLOWCASES_PER_DESIGN
+            : selectedVariant.stock,
+        isExtraPillowcase: product.slug === EXTRA_PILLOWCASE_SLUG,
       },
-      quantity
+      Math.min(quantity, maxMainQuantity)
     );
 
-    if (extraPillowQty > 0 && !product.isAccessory) {
-      addItem(
-        {
-          productId: "prod-13",
-          productSlug: EXTRA_PILLOWCASE_SLUG,
-          productName: "Extra Matching Pillow Case (Each)",
-          image: `/images/products/${EXTRA_PILLOWCASE_SLUG}-1.svg`,
-          variantId: EXTRA_PILLOWCASE_VARIANT_ID,
-          size: "Standard",
-          sheetStyle: "Each",
-          sku: "ADR-EPC-EA",
-          unitPrice: EXTRA_PILLOWCASE_PRICE,
-          maxStock: 150,
-        },
-        extraPillowQty
-      );
+    if (clampedExtraQty > 0 && !product.isAccessory) {
+      addItem(buildExtraPillowCartItem(), clampedExtraQty);
       setExtraPillowQty(0);
     }
   }
@@ -412,6 +479,56 @@ export function ProductDetailClient({
             </div>
           )}
 
+          {/* Accessory Fabric Tier Selector (for /products/extra-matching-pillow-case) */}
+          {product.isAccessory && product.variants.length > 1 && (
+            <div>
+              <span className="block text-xs font-semibold uppercase tracking-wider text-ink mb-2">
+                Choose Fabric Type
+              </span>
+              <div className="grid grid-cols-2 gap-2.5">
+                {product.variants.map((v) => {
+                  const active = v.id === selectedVariant.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAccessoryVariantId(v.id);
+                        setQuantity(1);
+                      }}
+                      className={`p-3 rounded-2xl border text-left transition ${
+                        active
+                          ? "bg-sage-dark text-cream border-sage-dark shadow-sm"
+                          : "bg-white text-ink border-sand hover:border-ink"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold">
+                          {v.bedSize || v.size}
+                        </span>
+                        <span
+                          className={`text-xs font-bold ${
+                            active ? "text-gold" : "text-sage-dark"
+                          }`}
+                        >
+                          {formatLKR(v.price)}
+                        </span>
+                      </div>
+                      <span
+                        className={`block text-[11px] mt-0.5 ${
+                          active ? "text-sage-light" : "text-muted"
+                        }`}
+                      >
+                        {v.sheetSize || '18 x 27"'} • Max{" "}
+                        {MAX_EXTRA_PILLOWCASES_PER_DESIGN} per design online
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* 2. Bed Size Selector (Single to Super King) */}
           {!product.isAccessory && (
             <div>
@@ -491,41 +608,143 @@ export function ProductDetailClient({
             </div>
           )}
 
-          {/* 3. Optional Extra Pillow Cases (Rs. 220 Each) */}
-          {!product.isAccessory && (
-            <div className="p-3.5 rounded-2xl bg-sage-light/60 border border-sage/25 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold text-ink">
-                  Add Extra Matching Pillow Cases:{" "}
-                  <span className="text-sage-dark">
-                    {formatLKR(EXTRA_PILLOWCASE_PRICE)} (Each)
+          {/* 3. Optional Extra Pillow Cases (Twill Rs. 220 / 100% Cotton Rs. 250, Max 3 per design) */}
+          {!product.isAccessory && !isProductOutOfStock && (
+            <div className="p-4 rounded-2xl bg-sage-light/60 border border-sage/25 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-ink">
+                    Add Extra Matching Pillow Cases:{" "}
+                    <span className="text-sage-dark">
+                      {formatLKR(extraPillowMeta.price)} (Each)
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-muted mt-0.5">
+                    2 pillow cases are already included free with your set. Max{" "}
+                    <strong>{MAX_EXTRA_PILLOWCASES_PER_DESIGN}</strong> extra
+                    per design online
+                    {existingExtraInCart > 0
+                      ? ` (${existingExtraInCart} already in bag)`
+                      : ""}
+                    .
+                  </p>
+                </div>
+
+                <div className="inline-flex items-center rounded-full border border-sage/30 bg-white shrink-0">
+                  <button
+                    type="button"
+                    disabled={clampedExtraQty <= 0}
+                    onClick={() =>
+                      setExtraPillowQty((q) =>
+                        Math.max(0, Math.min(q, remainingExtraAllowance) - 1)
+                      )
+                    }
+                    className="p-1.5 text-ink hover:text-sage-dark disabled:opacity-35"
+                    aria-label="Remove extra pillow case"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-2.5 text-xs font-bold text-ink">
+                    +{clampedExtraQty}
                   </span>
-                </p>
-                <p className="text-[11px] text-muted">
-                  2 pillow cases are already included free with your set.
-                </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (clampedExtraQty >= remainingExtraAllowance) {
+                        setAskWhatsappHighlight(true);
+                        showToast(
+                          `Maximum ${MAX_EXTRA_PILLOWCASES_PER_DESIGN} extra pillow cases per design online. Tap WhatsApp below to ask stock availability for more!`,
+                          "info"
+                        );
+                        return;
+                      }
+                      setExtraPillowQty(clampedExtraQty + 1);
+                    }}
+                    className={`p-1.5 transition ${
+                      clampedExtraQty >= remainingExtraAllowance
+                        ? "text-muted"
+                        : "text-ink hover:text-sage-dark"
+                    }`}
+                    aria-label="Add extra pillow case"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-              <div className="inline-flex items-center rounded-full border border-sage/30 bg-white">
-                <button
-                  type="button"
-                  onClick={() => setExtraPillowQty((q) => Math.max(0, q - 1))}
-                  className="p-1.5 text-ink hover:text-sage-dark"
-                  aria-label="Remove extra pillow case"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="px-2.5 text-xs font-bold text-ink">
-                  +{extraPillowQty}
+
+              {clampedExtraQty > 0 && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-sage/15 text-xs">
+                  <span className="text-sage-dark font-medium">
+                    +{clampedExtraQty} matching {extraPillowMeta.tierLabel}{" "}
+                    pillow {clampedExtraQty === 1 ? "case" : "cases"} (
+                    {formatLKR(clampedExtraQty * extraPillowMeta.price)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddExtraPillowcasesOnly}
+                    className="font-semibold text-ink underline hover:text-sage-dark"
+                  >
+                    Add pillow cases only
+                  </button>
+                </div>
+              )}
+
+              {/* WhatsApp Stock Inquiry for > 3 Extra Pillow Cases */}
+              <div
+                className={`rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs transition ${
+                  askWhatsappHighlight ||
+                  existingExtraInCart + clampedExtraQty >=
+                    MAX_EXTRA_PILLOWCASES_PER_DESIGN
+                    ? "bg-emerald-100/90 border border-emerald-300 text-emerald-950"
+                    : "bg-white/80 border border-sage/20 text-muted"
+                }`}
+              >
+                <span>
+                  Need more than {MAX_EXTRA_PILLOWCASES_PER_DESIGN} extra pillow
+                  cases for this design?
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setExtraPillowQty((q) => Math.min(20, q + 1))}
-                  className="p-1.5 text-ink hover:text-sage-dark"
-                  aria-label="Add extra pillow case"
+                <a
+                  href={buildExtraPillowcaseWhatsAppUrl(
+                    product.name,
+                    product.fabricTier
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1F8A4C] hover:bg-[#176B3A] text-white px-3.5 py-1.5 text-[11px] font-bold transition shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Ask Stock on WhatsApp
+                </a>
               </div>
+            </div>
+          )}
+
+          {/* Standalone Extra Pillowcase Page WhatsApp Prompt */}
+          {product.slug === EXTRA_PILLOWCASE_SLUG && (
+            <div
+              className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 text-xs ${
+                askWhatsappHighlight ||
+                existingExtraInCart + quantity >=
+                  MAX_EXTRA_PILLOWCASES_PER_DESIGN
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+                  : "bg-oat/70 border-sand text-muted"
+              }`}
+            >
+              <span>
+                Up to <strong>{MAX_EXTRA_PILLOWCASES_PER_DESIGN}</strong> extra
+                pillow cases per design online. Need more? Check stock with us:
+              </span>
+              <a
+                href={buildExtraPillowcaseWhatsAppUrl(
+                  selectedVariant.bedSize || product.name
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1F8A4C] hover:bg-[#176B3A] text-white px-3.5 py-1.5 text-[11px] font-bold transition shrink-0"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                Ask Stock on WhatsApp
+              </a>
             </div>
           )}
 
@@ -543,9 +762,20 @@ export function ProductDetailClient({
               <span className="text-sm font-bold text-ink">{quantity}</span>
               <button
                 type="button"
-                onClick={() =>
-                  setQuantity((q) => Math.min(selectedVariant.stock, q + 1))
-                }
+                onClick={() => {
+                  if (
+                    product.slug === EXTRA_PILLOWCASE_SLUG &&
+                    quantity >= maxMainQuantity
+                  ) {
+                    setAskWhatsappHighlight(true);
+                    showToast(
+                      `Maximum ${MAX_EXTRA_PILLOWCASES_PER_DESIGN} extra pillow cases per design online. Tap WhatsApp to check stock for more!`,
+                      "info"
+                    );
+                    return;
+                  }
+                  setQuantity((q) => Math.min(maxMainQuantity, q + 1));
+                }}
                 className="p-1.5 text-ink hover:text-sage-dark"
                 aria-label="Increase quantity"
               >
@@ -879,7 +1109,8 @@ export function ProductDetailClient({
             </div>
             <div className="pt-2 border-t border-sand flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-ink">
-                Extra Pillow Case: {formatLKR(EXTRA_PILLOWCASE_PRICE)} (Each)
+                Extra Pillow Case: {formatLKR(extraPillowMeta.price)} (Each •
+                Max {MAX_EXTRA_PILLOWCASES_PER_DESIGN} per design)
               </span>
               <Link
                 href="/size-guide"

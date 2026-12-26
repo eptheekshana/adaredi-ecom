@@ -2,6 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import mysql, { type Pool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
 import {
+  EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID,
+  EXTRA_PILLOWCASE_SLUG,
+  FULLY_COTTON_EXTRA_PILLOWCASE_PRICE,
   normalizeEnabledPaymentMethods,
   normalizePaymentMethodOrder,
 } from "@/lib/commerce";
@@ -306,6 +309,28 @@ async function createMysqlTables(pool: Pool): Promise<void> {
   `);
 }
 
+function ensureExtraPillowcaseVariants(products: Product[]): void {
+  const epc = products.find((p) => p.slug === EXTRA_PILLOWCASE_SLUG);
+  if (!epc) return;
+  const hasFullyCottonVariant = epc.variants.some(
+    (v) => v.id === EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID
+  );
+  if (!hasFullyCottonVariant) {
+    epc.variants.push({
+      id: EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID,
+      size: "Standard",
+      sheetStyle: "Each",
+      bedSize: "100% Fully Cotton",
+      sheetSize: '18 x 27"',
+      sku: "ADR-EPC-FC-EA",
+      dimensions:
+        '100% Fully Cotton Envelope Pillow Case (18" × 27") • Sold Individually',
+      price: FULLY_COTTON_EXTRA_PILLOWCASE_PRICE,
+      stock: 150,
+    });
+  }
+}
+
 async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreData> {
   const [
     [colRows],
@@ -501,6 +526,8 @@ async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreDat
     ? parseJsonArray(paymentOrderRow.setting_value)
     : undefined;
   const paymentMethodOrder = normalizePaymentMethodOrder(rawPaymentOrder);
+
+  ensureExtraPillowcaseVariants(products);
 
   return {
     collections,
@@ -942,6 +969,7 @@ async function ensureStoreFile(filePath: string): Promise<StoreData> {
         paymentMethodOrder
       ),
     };
+    ensureExtraPillowcaseVariants(parsed.products);
     return parsed;
   } catch {
     const seed = createSeedData();

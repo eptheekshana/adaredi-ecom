@@ -8,6 +8,11 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import {
+  EXTRA_PILLOWCASE_SLUG,
+  getCartLineKey,
+  MAX_EXTRA_PILLOWCASES_PER_DESIGN,
+} from "@/lib/commerce";
 import type { BedSize, PublicUser, SheetStyle } from "@/server/types";
 
 export interface CartLineItem {
@@ -23,6 +28,10 @@ export interface CartLineItem {
   regularUnitPrice?: number;
   maxStock: number;
   quantity: number;
+  designProductId?: string;
+  designProductSlug?: string;
+  designProductName?: string;
+  isExtraPillowcase?: boolean;
 }
 
 export interface ToastMessage {
@@ -42,8 +51,8 @@ interface StoreContextValue {
   openSearch: () => void;
   closeSearch: () => void;
   addItem: (item: Omit<CartLineItem, "quantity">, quantity?: number) => void;
-  updateQuantity: (variantId: string, quantity: number) => void;
-  removeItem: (variantId: string) => void;
+  updateQuantity: (lineKeyOrVariantId: string, quantity: number) => void;
+  removeItem: (lineKeyOrVariantId: string) => void;
   clearCart: () => void;
   wishlistIds: string[];
   toggleWishlist: (productId: string, productName?: string) => void;
@@ -133,31 +142,54 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback(
     (newItem: Omit<CartLineItem, "quantity">, quantity = 1) => {
+      const isExtra =
+        Boolean(newItem.isExtraPillowcase) ||
+        newItem.productSlug === EXTRA_PILLOWCASE_SLUG;
+      const effectiveMax = isExtra
+        ? Math.min(newItem.maxStock, MAX_EXTRA_PILLOWCASES_PER_DESIGN)
+        : newItem.maxStock;
+      const targetKey = getCartLineKey(newItem);
+      let cappedAtMax = false;
+
       setItems((prev) => {
         const existingIndex = prev.findIndex(
-          (i) => i.variantId === newItem.variantId
+          (i) => getCartLineKey(i) === targetKey
         );
         if (existingIndex > -1) {
           const updated = [...prev];
-          const nextQty = Math.min(
-            newItem.maxStock,
-            updated[existingIndex].quantity + quantity
-          );
+          const requestedTotal = updated[existingIndex].quantity + quantity;
+          if (isExtra && requestedTotal > MAX_EXTRA_PILLOWCASES_PER_DESIGN) {
+            cappedAtMax = true;
+          }
+          const nextQty = Math.min(effectiveMax, requestedTotal);
           updated[existingIndex] = {
             ...updated[existingIndex],
+            maxStock: effectiveMax,
             quantity: nextQty,
           };
           return updated;
+        }
+        if (isExtra && quantity > MAX_EXTRA_PILLOWCASES_PER_DESIGN) {
+          cappedAtMax = true;
         }
         return [
           ...prev,
           {
             ...newItem,
-            quantity: Math.min(newItem.maxStock, Math.max(1, quantity)),
+            isExtraPillowcase: isExtra,
+            maxStock: effectiveMax,
+            quantity: Math.min(effectiveMax, Math.max(1, quantity)),
           },
         ];
       });
       setIsCartOpen(true);
+      if (cappedAtMax) {
+        showToast(
+          `Maximum ${MAX_EXTRA_PILLOWCASES_PER_DESIGN} extra pillow cases per design online. Contact us on WhatsApp for more!`,
+          "info"
+        );
+        return;
+      }
       const label =
         newItem.sheetStyle && newItem.sheetStyle !== "Each"
           ? `${newItem.size} • ${newItem.sheetStyle}`
@@ -167,22 +199,45 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const updateQuantity = useCallback((variantId: string, quantity: number) => {
-    if (quantity <= 0) {
-      setItems((prev) => prev.filter((i) => i.variantId !== variantId));
-      return;
-    }
+  const updateQuantity = useCallback(
+    (lineKeyOrVariantId: string, quantity: number) => {
+      if (quantity <= 0) {
+        setItems((prev) =>
+          prev.filter(
+            (i) =>
+              getCartLineKey(i) !== lineKeyOrVariantId &&
+              i.variantId !== lineKeyOrVariantId
+          )
+        );
+        return;
+      }
+      setItems((prev) =>
+        prev.map((i) => {
+          const matches =
+            getCartLineKey(i) === lineKeyOrVariantId ||
+            (!i.designProductId && i.variantId === lineKeyOrVariantId);
+          if (!matches) return i;
+          const isExtra =
+            Boolean(i.isExtraPillowcase) ||
+            i.productSlug === EXTRA_PILLOWCASE_SLUG;
+          const cap = isExtra
+            ? Math.min(i.maxStock, MAX_EXTRA_PILLOWCASES_PER_DESIGN)
+            : i.maxStock;
+          return { ...i, maxStock: cap, quantity: Math.min(cap, quantity) };
+        })
+      );
+    },
+    []
+  );
+
+  const removeItem = useCallback((lineKeyOrVariantId: string) => {
     setItems((prev) =>
-      prev.map((i) =>
-        i.variantId === variantId
-          ? { ...i, quantity: Math.min(i.maxStock, quantity) }
-          : i
+      prev.filter(
+        (i) =>
+          getCartLineKey(i) !== lineKeyOrVariantId &&
+          !(!i.designProductId && i.variantId === lineKeyOrVariantId)
       )
     );
-  }, []);
-
-  const removeItem = useCallback((variantId: string) => {
-    setItems((prev) => prev.filter((i) => i.variantId !== variantId));
   }, []);
 
   const clearCart = useCallback(() => {

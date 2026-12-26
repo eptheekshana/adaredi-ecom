@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  MessageCircle,
   Minus,
   Plus,
   ShoppingBag,
@@ -14,9 +15,13 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { KokoLogo, MintpayLogo } from "@/components/payments/PaymentLogos";
 import {
+  buildExtraPillowcaseWhatsAppUrl,
+  EXTRA_PILLOWCASE_SLUG,
   formatLKR,
   formatVariantLabel,
+  getCartLineKey,
   getThreeInstallments,
+  MAX_EXTRA_PILLOWCASES_PER_DESIGN,
 } from "@/lib/commerce";
 
 export function CartDrawer() {
@@ -94,82 +99,113 @@ export function CartDrawer() {
               </Link>
             </div>
           ) : (
-            items.map((item) => (
-              <div
-                key={item.variantId}
-                className="flex gap-3.5 p-3.5 rounded-2xl bg-zinc-50/80 border border-zinc-200/70"
-              >
-                <Link
-                  href={`/products/${item.productSlug}`}
-                  onClick={closeCart}
-                  className="w-20 h-20 rounded-xl overflow-hidden bg-zinc-100 shrink-0 border border-zinc-200/60"
+            items.map((item) => {
+              const lineKey = getCartLineKey(item);
+              const isExtraPillow =
+                Boolean(item.isExtraPillowcase) ||
+                item.productSlug === EXTRA_PILLOWCASE_SLUG;
+              const atExtraLimit =
+                isExtraPillow &&
+                item.quantity >= MAX_EXTRA_PILLOWCASES_PER_DESIGN;
+              const linkSlug = item.designProductSlug || item.productSlug;
+
+              return (
+                <div
+                  key={lineKey}
+                  className="flex gap-3.5 p-3.5 rounded-2xl bg-zinc-50/80 border border-zinc-200/70"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.image}
-                    alt={item.productName}
-                    className="w-full h-full object-cover"
-                  />
-                </Link>
-                <div className="flex-1 min-w-0">
                   <Link
-                    href={`/products/${item.productSlug}`}
+                    href={`/products/${linkSlug}`}
                     onClick={closeCart}
-                    className="text-sm font-bold text-zinc-950 hover:text-emerald-800 line-clamp-1"
+                    className="w-20 h-20 rounded-xl overflow-hidden bg-zinc-100 shrink-0 border border-zinc-200/60"
                   >
-                    {item.productName}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.image}
+                      alt={item.productName}
+                      className="w-full h-full object-cover"
+                    />
                   </Link>
-                  <p className="text-xs text-zinc-500 mt-0.5">
-                    <span className="font-semibold text-zinc-800">
-                      {formatVariantLabel(item.size, item.sheetStyle)}
-                    </span>{" "}
-                    • {formatLKR(item.unitPrice)}
-                  </p>
+                  <div className="flex-1 min-w-0">
+                    <Link
+                      href={`/products/${linkSlug}`}
+                      onClick={closeCart}
+                      className="text-sm font-bold text-zinc-950 hover:text-emerald-800 line-clamp-2"
+                    >
+                      {item.productName}
+                    </Link>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      <span className="font-semibold text-zinc-800">
+                        {formatVariantLabel(item.size, item.sheetStyle)}
+                      </span>{" "}
+                      • {formatLKR(item.unitPrice)}
+                    </p>
 
-                  <div className="flex items-center justify-between mt-3">
-                    <div className="inline-flex items-center rounded-full border border-zinc-200 bg-white">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateQuantity(item.variantId, item.quantity - 1)
-                        }
-                        className="p-1.5 text-zinc-700 hover:text-zinc-950"
-                        aria-label="Decrease quantity"
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="px-2.5 text-xs font-bold text-zinc-950">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateQuantity(item.variantId, item.quantity + 1)
-                        }
-                        className="p-1.5 text-zinc-700 hover:text-zinc-950"
-                        aria-label="Increase quantity"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
+                    <div className="flex items-center justify-between mt-3">
+                      <div className="inline-flex items-center rounded-full border border-zinc-200 bg-white">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateQuantity(lineKey, item.quantity - 1)
+                          }
+                          className="p-1.5 text-zinc-700 hover:text-zinc-950"
+                          aria-label="Decrease quantity"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="px-2.5 text-xs font-bold text-zinc-950">
+                          {item.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={item.quantity >= item.maxStock}
+                          onClick={() =>
+                            updateQuantity(lineKey, item.quantity + 1)
+                          }
+                          className="p-1.5 text-zinc-700 hover:text-zinc-950 disabled:opacity-30"
+                          aria-label="Increase quantity"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-sm font-extrabold text-zinc-950">
+                          {formatLKR(item.unitPrice * item.quantity)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeItem(lineKey)}
+                          className="text-zinc-400 hover:text-rose-600 transition"
+                          aria-label="Remove item"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-sm font-extrabold text-zinc-950">
-                        {formatLKR(item.unitPrice * item.quantity)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.variantId)}
-                        className="text-zinc-400 hover:text-rose-600 transition"
-                        aria-label="Remove item"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    {atExtraLimit && (
+                      <div className="mt-2 pt-2 border-t border-zinc-200/70 flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500">
+                          Max {MAX_EXTRA_PILLOWCASES_PER_DESIGN} online
+                        </span>
+                        <a
+                          href={buildExtraPillowcaseWhatsAppUrl(
+                            item.designProductName || item.productName
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-bold text-[#1F8A4C] hover:underline"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          WhatsApp for more
+                        </a>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 

@@ -216,9 +216,9 @@ function TrackOrderInner() {
 
           {/* Items */}
           <div className="space-y-2.5">
-            {order.items.map((item) => (
+            {order.items.map((item, idx) => (
               <div
-                key={item.variantId}
+                key={`${item.variantId}-${idx}`}
                 className="flex items-center justify-between text-sm py-2 border-b border-sand/60"
               >
                 <span>

@@ -3,7 +3,10 @@ import { z } from "zod";
 import {
   ALL_CHECKOUT_PAYMENT_METHODS,
   calculateShippingFee,
+  EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID,
+  EXTRA_PILLOWCASE_SLUG,
   isBnplPayment,
+  MAX_EXTRA_PILLOWCASES_PER_DESIGN,
   normalizeEnabledPaymentMethods,
   requiresPaymentVerification,
 } from "@/lib/commerce";
@@ -22,6 +25,7 @@ const OrderCreateSchema = z.object({
         productId: z.string().min(1),
         variantId: z.string().min(1),
         quantity: z.number().int().min(1).max(50),
+        designProductId: z.string().optional(),
       })
     )
     .min(1, "Your cart is empty."),
@@ -102,6 +106,8 @@ export async function POST(req: NextRequest) {
         stockRef: { stock: number };
         qty: number;
       }> = [];
+      const cumulativeVariantQty = new Map<string, number>();
+      const extraPillowQtyByDesign = new Map<string, number>();
 
       for (const reqItem of parsed.items) {
         const product = store.products.find((p) => p.id === reqItem.productId);
@@ -112,10 +118,46 @@ export async function POST(req: NextRequest) {
         if (!variant) {
           throw new OrderValidationError(`Selected size for ${product.name} was not found.`);
         }
-        if (variant.stock < reqItem.quantity) {
+
+        const totalForVariant =
+          (cumulativeVariantQty.get(variant.id) ?? 0) + reqItem.quantity;
+        if (variant.stock < totalForVariant) {
           throw new OrderValidationError(
             `Only ${variant.stock} left in stock for ${product.name} (${variant.size}).`
           );
+        }
+        cumulativeVariantQty.set(variant.id, totalForVariant);
+
+        let resolvedName = product.name;
+        let resolvedImage = product.images[0] || "/images/hero/hero-bedding.svg";
+
+        if (product.slug === EXTRA_PILLOWCASE_SLUG) {
+          const matchedDesign = reqItem.designProductId
+            ? store.products.find((p) => p.id === reqItem.designProductId)
+            : undefined;
+          const designKey = matchedDesign
+            ? matchedDesign.id
+            : `standalone:${variant.id}`;
+          const nextDesignTotal =
+            (extraPillowQtyByDesign.get(designKey) ?? 0) + reqItem.quantity;
+
+          if (nextDesignTotal > MAX_EXTRA_PILLOWCASES_PER_DESIGN) {
+            throw new OrderValidationError(
+              `Maximum ${MAX_EXTRA_PILLOWCASES_PER_DESIGN} extra pillow cases per design can be ordered online. Please contact us on WhatsApp to check stock availability for more.`
+            );
+          }
+          extraPillowQtyByDesign.set(designKey, nextDesignTotal);
+
+          const tierLabel =
+            variant.id === EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID
+              ? "100% Cotton"
+              : "Twill Cotton";
+          if (matchedDesign) {
+            resolvedName = `Extra Matching Pillow Case (${tierLabel} - ${matchedDesign.name})`;
+            resolvedImage = matchedDesign.images[0] || resolvedImage;
+          } else {
+            resolvedName = `Extra Matching Pillow Case (${tierLabel})`;
+          }
         }
 
         const bnplNoDiscount = isBnplPayment(parsed.paymentMethod);
@@ -132,8 +174,8 @@ export async function POST(req: NextRequest) {
         resolvedItems.push({
           productId: product.id,
           productSlug: product.slug,
-          productName: product.name,
-          image: product.images[0] || "/images/hero/hero-bedding.svg",
+          productName: resolvedName,
+          image: resolvedImage,
           variantId: variant.id,
           size: variant.size,
           sheetStyle: variant.sheetStyle,

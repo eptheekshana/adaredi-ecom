@@ -172,7 +172,89 @@ async function main() {
       `${BASE}/api/products/extra-matching-pillow-case`
     );
     const pillowData = await pillowRes.json();
-    assert.equal(pillowData.product.variants[0].price, 220);
+    const twillPillowVar = pillowData.product.variants.find(
+      (v) => v.id === "epc-standard-each"
+    );
+    const fullyPillowVar = pillowData.product.variants.find(
+      (v) => v.id === "epc-fully-cotton-each"
+    );
+    assert.equal(twillPillowVar?.price, 220, "Twill extra pillow case must be Rs. 220");
+    assert.equal(
+      fullyPillowVar?.price,
+      250,
+      "100% Fully Cotton extra pillow case must be Rs. 250"
+    );
+
+    // Verify Max 3 extra pillow cases PER DESIGN rule & tier pricing (Rs. 220 Twill, Rs. 250 Fully Cotton)
+    const validExtraOrderRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          {
+            productId: pillowData.product.id,
+            variantId: fullyPillowVar.id,
+            quantity: 3,
+            designProductId: singleData.product.id,
+          },
+          {
+            productId: pillowData.product.id,
+            variantId: twillPillowVar.id,
+            quantity: 3,
+            designProductId: twillData.product.id,
+          },
+        ],
+        shippingAddress: {
+          fullName: "Pillow Test Buyer",
+          email: "pillow-test@adaredi.com",
+          phone: "0771122334",
+          addressLine1: "12 Flower Road",
+          city: "Colombo 07",
+          district: "Colombo",
+        },
+        paymentMethod: "cod",
+      }),
+    });
+    assert.equal(
+      validExtraOrderRes.status,
+      201,
+      "Up to 3 extra pillow cases per distinct design must succeed"
+    );
+    const { order: validExtraOrder } = await validExtraOrderRes.json();
+    assert.equal(
+      validExtraOrder.subtotal,
+      3 * 250 + 3 * 220,
+      "Expected 3 x Rs. 250 + 3 x Rs. 220 = Rs. 1,410"
+    );
+
+    const exceededExtraOrderRes = await fetch(`${BASE}/api/orders`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [
+          {
+            productId: pillowData.product.id,
+            variantId: twillPillowVar.id,
+            quantity: 4,
+            designProductId: twillData.product.id,
+          },
+        ],
+        shippingAddress: {
+          fullName: "Pillow Limit Buyer",
+          email: "pillow-limit@adaredi.com",
+          phone: "0771122334",
+          addressLine1: "12 Flower Road",
+          city: "Colombo 07",
+          district: "Colombo",
+        },
+        paymentMethod: "cod",
+      }),
+    });
+    assert.equal(
+      exceededExtraOrderRes.status,
+      400,
+      "More than 3 extra pillow cases for one design must be rejected with 400"
+    );
 
     // 3. Verify No Discount Coupons Are Active
     const promoRes = await fetch(`${BASE}/api/promo/validate`, {

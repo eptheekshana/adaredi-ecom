@@ -1,8 +1,10 @@
 import {
   ALL_CHECKOUT_PAYMENT_METHODS,
+  EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID,
   EXTRA_PILLOWCASE_PRICE,
   EXTRA_PILLOWCASE_SLUG,
   EXTRA_PILLOWCASE_VARIANT_ID,
+  FULLY_COTTON_EXTRA_PILLOWCASE_PRICE,
   FULLY_COTTON_SPEC,
   TWILL_COTTON_SPEC,
 } from "@/lib/commerce";
@@ -913,18 +915,19 @@ export function createSeedData(): StoreData {
       createdAt: "2026-11-15T09:00:00.000Z",
     },
 
-    // --- EXTRA PILLOW CASE: Rs. 220 (Each) ---
+    // --- EXTRA PILLOW CASE: Twill Rs. 220 / 100% Cotton Rs. 250 (Each) ---
     {
       id: "prod-13",
       slug: EXTRA_PILLOWCASE_SLUG,
       name: "Extra Matching Pillow Case (Each)",
-      subtitle: "Twill Cotton Add-On • Rs. 220 Each • Matched to Your Order",
+      subtitle:
+        "Twill Cotton Rs. 220 • 100% Cotton Rs. 250 • Max 3 Per Design Online",
       description:
-        "Every Adaredi bedsheet set already includes 2 matching pillow cases. Need extras for bolsters or 4-pillow bed styling? Add individual Extra Pillow Cases for Rs. 220 each, automatically matched to the bedsheet print/color in your order (or specify your preferred design code #1001–#1106 at checkout).",
+        "Every Adaredi bedsheet set already includes 2 matching pillow cases. Need extras for bolsters or 4-pillow bed styling? Add up to 3 Extra Matching Pillow Cases per design directly online (Rs. 220 each for Twill Cotton or Rs. 250 each for 100% Fully Cotton). Need more than 3 for one design? Message us on WhatsApp to confirm stock availability.",
       collectionSlug: "twill-cotton",
       fabricTier: "twill-cotton",
       isAccessory: true,
-      fabric: "Twill Cotton",
+      fabric: "Twill Cotton & 100% Cotton",
       threadCount: 260,
       weave: "Envelope Closure",
       colorName: "Matched to Your Set",
@@ -935,19 +938,32 @@ export function createSeedData(): StoreData {
           id: EXTRA_PILLOWCASE_VARIANT_ID,
           size: "Standard",
           sheetStyle: "Each",
-          bedSize: "Standard Pillow",
+          bedSize: "Twill Cotton",
           sheetSize: '18 x 27"',
           sku: "ADR-EPC-EA",
-          dimensions: 'Standard Envelope Pillow Case (18" × 27") • Sold Individually',
+          dimensions:
+            'Twill Cotton Envelope Pillow Case (18" × 27") • Sold Individually',
           price: EXTRA_PILLOWCASE_PRICE,
+          stock: 150,
+        },
+        {
+          id: EXTRA_PILLOWCASE_FULLY_COTTON_VARIANT_ID,
+          size: "Standard",
+          sheetStyle: "Each",
+          bedSize: "100% Fully Cotton",
+          sheetSize: '18 x 27"',
+          sku: "ADR-EPC-FC-EA",
+          dimensions:
+            '100% Fully Cotton Envelope Pillow Case (18" × 27") • Sold Individually',
+          price: FULLY_COTTON_EXTRA_PILLOWCASE_PRICE,
           stock: 150,
         },
       ],
       whatsIncluded: [
-        '1 Individual Envelope-Closure Pillow Case (18" × 27") matched to your bedsheet design',
+        '1 Individual Envelope-Closure Pillow Case (18" × 27") matched to your bedsheet design (maximum 3 per design online)',
       ],
       careInstructions: standardCare,
-      badges: ["Rs. 220 Each", "Add-On"],
+      badges: ["From Rs. 220", "Add-On"],
       featured: false,
       bestseller: false,
       rating: 5.0,
