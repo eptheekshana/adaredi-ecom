@@ -61,13 +61,13 @@ export function Navbar() {
       onMouseLeave={() => setHovered(false)}
       className={`sticky top-0 z-40 ${isHome ? "-mb-16 sm:-mb-[70px]" : ""}`}
     >
-      {/* Festive Christmas Top Ribbon */}
-      <div className="bg-gradient-to-r from-[#133826] via-[#881327] to-[#133826] text-amber-50 text-[11px] font-medium py-2 px-4 border-b border-amber-300/25">
+      {/* New Year Seasonal Top Ribbon */}
+      <div className="bg-gradient-to-r from-[#0F172A] via-[#143628] to-[#0F172A] text-amber-50 text-[11px] font-medium py-2 px-4 border-b border-amber-300/30">
         <div className="max-w-7xl mx-auto flex items-center justify-center sm:justify-between gap-4">
           <div className="flex items-center gap-2">
-            <span aria-hidden="true">🎄</span>
+            <span aria-hidden="true">✨</span>
             <span>
-              <strong className="text-amber-300">Christmas Offer:</strong>{" "}
+              <strong className="text-amber-300">New Year Offer:</strong>{" "}
               <strong className="text-white">Rs. 100 Off</strong> All Twill
               Cotton Sets (From{" "}
               <strong className="text-white">Rs. 1,300</strong>) • 100% Cotton

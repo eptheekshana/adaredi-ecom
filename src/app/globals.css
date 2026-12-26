@@ -21,7 +21,7 @@
   }
 }
 
-@keyframes christmasSnowfall {
+@keyframes newYearConfetti {
   0% {
     transform: translate3d(0, -16px, 0) rotate(0deg);
   }
@@ -33,14 +33,14 @@
   }
 }
 
-.christmas-flake {
-  animation-name: christmasSnowfall;
+.newyear-sparkle {
+  animation-name: newYearConfetti;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .christmas-flake {
+  .newyear-sparkle {
     display: none;
   }
 }

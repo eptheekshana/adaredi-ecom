@@ -17,7 +17,6 @@ import {
   KokoLogo,
   MastercardLogo,
   MintpayLogo,
-  PayHereLogo,
   VisaLogo,
 } from "@/components/payments/PaymentLogos";
 import {
@@ -490,7 +489,12 @@ export default function CheckoutPage() {
                       payhere: {
                         id: "payhere" as const,
                         icon: CreditCard,
-                        brandLogo: <PayHereLogo size="md" variant="card" />,
+                        brandLogo: (
+                          <span className="inline-flex items-center gap-1.5 shrink-0">
+                            <VisaLogo />
+                            <MastercardLogo />
+                          </span>
+                        ),
                         badge: null as string | null,
                         badgeText: undefined as string | undefined,
                         title:

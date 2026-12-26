@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
-  Gift,
   Layers,
   RefreshCw,
   ShieldCheck,
@@ -107,16 +106,16 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* 2. Festive Christmas Gifting Suite Banner */}
+      {/* 2. New Year Seasonal Suite Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative rounded-[30px] overflow-hidden bg-gradient-to-r from-[#133826] via-[#1A4731] to-[#7A1326] text-white p-7 sm:p-10 lg:p-12 border border-amber-300/30 shadow-soft flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+        <div className="relative rounded-[30px] overflow-hidden bg-gradient-to-r from-[#0F172A] via-[#143628] to-[#3B2610] text-white p-7 sm:p-10 lg:p-12 border border-amber-300/35 shadow-soft flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-300/20 border border-amber-300/40 text-amber-200 text-xs font-bold uppercase tracking-wider">
-              <Gift className="w-3.5 h-3.5" />
-              <span>Season&apos;s Greetings • Sri Lanka Holiday Offer</span>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Happy New Year • Sri Lanka Seasonal Offer</span>
             </div>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              Give the gift of cool, breathable sleep this Christmas.
+              Start the New Year with cool, breathable sleep.
             </h2>
             <p className="text-sm sm:text-base text-amber-50/85 leading-relaxed">
               Enjoy an automatic{" "}
@@ -335,7 +334,7 @@ export default async function HomePage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <span className="inline-block px-3 py-1 rounded-full bg-rose-50 text-[#881327] border border-rose-200 text-[11px] font-bold uppercase tracking-wider mb-2">
+            <span className="inline-block px-3 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-bold uppercase tracking-wider mb-2">
               {twillSets.length} Available Prints • Rs. 100 Off Every Set
             </span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-zinc-950 tracking-tight">

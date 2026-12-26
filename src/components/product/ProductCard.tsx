@@ -91,7 +91,7 @@ export function ProductCard({ product }: { product: Product }) {
                 ? "bg-zinc-950/85 text-white"
                 : product.isAccessory
                   ? "bg-zinc-800/85 text-white"
-                  : "bg-[#881327]/90 text-white"
+                  : "bg-[#143628]/90 text-amber-200"
             }`}
           >
             {product.fabricTier === "fully-cotton"

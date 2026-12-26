@@ -13,7 +13,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { SearchModal } from "@/components/search/SearchModal";
-import { ChristmasAmbiance } from "@/components/christmas/ChristmasAmbiance";
+import { NewYearAmbiance } from "@/components/seasonal/NewYearAmbiance";
 
 export const metadata: Metadata = {
   title: {
@@ -46,7 +46,7 @@ export default function RootLayout({
           <Footer />
           <CartDrawer />
           <SearchModal />
-          <ChristmasAmbiance />
+          <NewYearAmbiance />
         </StoreProvider>
       </body>
     </html>

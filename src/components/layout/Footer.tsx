@@ -43,14 +43,14 @@ export function Footer() {
   return (
     <footer className="bg-zinc-950 text-zinc-200 mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12">
-        {/* Festive Holiday Bento Newsletter Banner */}
-        <div className="rounded-3xl bg-gradient-to-r from-[#133223] via-zinc-900 to-[#5C1220] border border-amber-300/20 p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 mb-16">
+        {/* New Year Bento Newsletter Banner */}
+        <div className="rounded-3xl bg-gradient-to-r from-[#0F172A] via-[#132E22] to-[#2B1F11] border border-amber-300/25 p-6 sm:p-10 lg:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8 mb-16">
           <div className="max-w-xl space-y-2">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-300 text-[11px] font-bold uppercase tracking-wider">
-              🎄 Season&apos;s Greetings • Adaredi Journal
+              ✨ Happy New Year • Adaredi Journal
             </span>
             <h3 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              Be the first to see new holiday &amp; botanical prints.
+              Be the first to see New Year &amp; botanical prints.
             </h3>
             <p className="text-zinc-300 text-sm">
               Enjoy <strong className="text-amber-300">Rs. 100 Off</strong>{" "}
