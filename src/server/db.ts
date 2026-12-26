@@ -1,7 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import mysql, { type Pool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
-import { normalizeEnabledPaymentMethods } from "@/lib/commerce";
+import {
+  normalizeEnabledPaymentMethods,
+  normalizePaymentMethodOrder,
+} from "@/lib/commerce";
 import { createSeedData } from "@/server/seed";
 import type {
   BedSize,
@@ -488,9 +491,16 @@ async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreDat
   const paymentSettingRow = settingRows.find(
     (r) => String(r.setting_key) === "enabled_payment_methods"
   );
+  const paymentOrderRow = settingRows.find(
+    (r) => String(r.setting_key) === "payment_method_order"
+  );
   const rawPaymentMethods = paymentSettingRow
     ? parseJsonArray(paymentSettingRow.setting_value)
     : undefined;
+  const rawPaymentOrder = paymentOrderRow
+    ? parseJsonArray(paymentOrderRow.setting_value)
+    : undefined;
+  const paymentMethodOrder = normalizePaymentMethodOrder(rawPaymentOrder);
 
   return {
     collections,
@@ -502,7 +512,11 @@ async function queryRelationalStore(db: Pool | PoolConnection): Promise<StoreDat
     inquiries,
     subscribers,
     settings: {
-      enabledPaymentMethods: normalizeEnabledPaymentMethods(rawPaymentMethods),
+      paymentMethodOrder,
+      enabledPaymentMethods: normalizeEnabledPaymentMethods(
+        rawPaymentMethods,
+        paymentMethodOrder
+      ),
     },
   };
 }
@@ -843,16 +857,26 @@ async function writeRelationalStore(
   }
 
   // 9. Store settings
-  const normalizedMethods = normalizeEnabledPaymentMethods(
-    data.settings?.enabledPaymentMethods
+  const normalizedOrder = normalizePaymentMethodOrder(
+    data.settings?.paymentMethodOrder
   );
+  const normalizedMethods = normalizeEnabledPaymentMethods(
+    data.settings?.enabledPaymentMethods,
+    normalizedOrder
+  );
+  const nowDt = toMysqlDateTime();
   await conn.query(
     `INSERT INTO adaredi_settings (setting_key, setting_value, updated_at)
-     VALUES ('enabled_payment_methods', ?, ?)
+     VALUES ('enabled_payment_methods', ?, ?), ('payment_method_order', ?, ?)
      ON DUPLICATE KEY UPDATE
        setting_value = VALUES(setting_value),
        updated_at = VALUES(updated_at)`,
-    [JSON.stringify(normalizedMethods), toMysqlDateTime()]
+    [
+      JSON.stringify(normalizedMethods),
+      nowDt,
+      JSON.stringify(normalizedOrder),
+      nowDt,
+    ]
   );
 
   // Prune removed collections after products are updated/deleted
@@ -908,9 +932,14 @@ async function ensureStoreFile(filePath: string): Promise<StoreData> {
   try {
     const raw = await fs.readFile(filePath, "utf8");
     const parsed = JSON.parse(raw) as StoreData;
+    const paymentMethodOrder = normalizePaymentMethodOrder(
+      parsed.settings?.paymentMethodOrder
+    );
     parsed.settings = {
+      paymentMethodOrder,
       enabledPaymentMethods: normalizeEnabledPaymentMethods(
-        parsed.settings?.enabledPaymentMethods
+        parsed.settings?.enabledPaymentMethods,
+        paymentMethodOrder
       ),
     };
     return parsed;

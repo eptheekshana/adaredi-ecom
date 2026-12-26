@@ -19,6 +19,7 @@ import {
   ALL_CHECKOUT_PAYMENT_METHODS,
   formatLKR,
   normalizeEnabledPaymentMethods,
+  normalizePaymentMethodOrder,
   ORDER_STATUS_META,
 } from "@/lib/commerce";
 import type {
@@ -297,31 +298,25 @@ export function AdminDashboardClient() {
     }
   }
 
-  async function handleUpdatePaymentMethods(
-    nextMethods: CheckoutPaymentMethod[],
-    changedLabel?: string,
-    enabled?: boolean
+  async function handleUpdatePaymentSettings(
+    payload: {
+      enabledPaymentMethods?: CheckoutPaymentMethod[];
+      paymentMethodOrder?: CheckoutPaymentMethod[];
+    },
+    toastMessage?: string,
+    toastType: "success" | "info" = "success"
   ): Promise<boolean> {
     const res = await fetch("/api/admin/settings/payments", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabledPaymentMethods: nextMethods }),
+      body: JSON.stringify(payload),
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { error?: string };
-      showToast(err.error || "Could not update payment methods.", "error");
+      showToast(err.error || "Could not update payment settings.", "error");
       return false;
     }
-    if (changedLabel) {
-      showToast(
-        enabled
-          ? `Enabled ${changedLabel} at checkout`
-          : `Hidden ${changedLabel} from customers`,
-        enabled ? "success" : "info"
-      );
-    } else {
-      showToast("Enabled all checkout payment methods");
-    }
+    showToast(toastMessage || "Payment method settings updated", toastType);
     await loadDashboard(true);
     return true;
   }
@@ -381,8 +376,12 @@ export function AdminDashboardClient() {
 
   if (!data) return null;
 
+  const paymentMethodOrder = normalizePaymentMethodOrder(
+    data.settings?.paymentMethodOrder
+  );
   const enabledPaymentMethods = normalizeEnabledPaymentMethods(
-    data.settings?.enabledPaymentMethods
+    data.settings?.enabledPaymentMethods,
+    paymentMethodOrder
   );
   const hiddenPaymentCount =
     ALL_CHECKOUT_PAYMENT_METHODS.length - enabledPaymentMethods.length;
@@ -614,7 +613,8 @@ export function AdminDashboardClient() {
       {tab === "payments" && (
         <PaymentsTab
           enabledPaymentMethods={enabledPaymentMethods}
-          onUpdatePaymentMethods={handleUpdatePaymentMethods}
+          paymentMethodOrder={paymentMethodOrder}
+          onUpdatePaymentSettings={handleUpdatePaymentSettings}
         />
       )}
 

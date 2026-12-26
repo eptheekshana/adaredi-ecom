@@ -896,6 +896,50 @@ async function main() {
       "Orders using a disabled payment method must be rejected with 400"
     );
 
+    // Verify Admin Payment Method Reordering (custom order persisted & returned in exact sequence)
+    const customOrder = [
+      "cod",
+      "payhere",
+      "payments_lk",
+      "bank_transfer",
+      "mintpay",
+      "koko",
+    ];
+    const reorderPayRes = await fetch(`${BASE}/api/admin/settings/payments`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        paymentMethodOrder: customOrder,
+        enabledPaymentMethods: ["cod", "payhere", "payments_lk"],
+      }),
+    });
+    assert.equal(reorderPayRes.status, 200);
+
+    const reorderedPublicJson = await (
+      await fetch(`${BASE}/api/settings/payments`)
+    ).json();
+    assert.deepEqual(
+      reorderedPublicJson.paymentMethodOrder,
+      customOrder,
+      "Public payment settings must preserve admin's custom paymentMethodOrder"
+    );
+    assert.deepEqual(
+      reorderedPublicJson.enabledPaymentMethods,
+      ["cod", "payhere", "payments_lk"],
+      "Enabled payment methods must be returned in admin's custom display order"
+    );
+
+    const defaultOrder = [
+      "payments_lk",
+      "mintpay",
+      "koko",
+      "payhere",
+      "bank_transfer",
+      "cod",
+    ];
     const restoreAllPayRes = await fetch(`${BASE}/api/admin/settings/payments`, {
       method: "PATCH",
       headers: {
@@ -903,18 +947,12 @@ async function main() {
         Cookie: cookieHeader,
       },
       body: JSON.stringify({
-        enabledPaymentMethods: [
-          "payments_lk",
-          "mintpay",
-          "koko",
-          "payhere",
-          "bank_transfer",
-          "cod",
-        ],
+        paymentMethodOrder: defaultOrder,
+        enabledPaymentMethods: defaultOrder,
       }),
     });
     assert.equal(restoreAllPayRes.status, 200);
-    console.log("✓ Verified admin authentication, analytics, stock restore, promos, inbox, reviews, payment toggles, and product CRUD");
+    console.log("✓ Verified admin authentication, analytics, stock restore, promos, inbox, reviews, payment toggles & ordering, and product CRUD");
 
     console.log("\nALL ADAREDI E-COMMERCE VERIFICATION CHECKS PASSED!");
   } catch (err) {

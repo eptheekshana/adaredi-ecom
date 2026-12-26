@@ -1196,6 +1196,7 @@ export function createSeedData(): StoreData {
     ],
     settings: {
       enabledPaymentMethods: [...ALL_CHECKOUT_PAYMENT_METHODS],
+      paymentMethodOrder: [...ALL_CHECKOUT_PAYMENT_METHODS],
     },
   };
 }

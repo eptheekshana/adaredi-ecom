@@ -29,6 +29,7 @@ import {
   getThreeInstallments,
   isBnplPayment,
   normalizeEnabledPaymentMethods,
+  normalizePaymentMethodOrder,
   SRI_LANKA_DISTRICTS,
 } from "@/lib/commerce";
 import type { CheckoutPaymentMethod, Order, PaymentMethod } from "@/server/types";
@@ -65,17 +66,17 @@ export default function CheckoutPage() {
         if (!res.ok) return;
         const json = (await res.json()) as {
           enabledPaymentMethods?: CheckoutPaymentMethod[];
+          paymentMethodOrder?: CheckoutPaymentMethod[];
         };
         if (!active) return;
+        const order = normalizePaymentMethodOrder(json.paymentMethodOrder);
         const normalized = normalizeEnabledPaymentMethods(
-          json.enabledPaymentMethods
+          json.enabledPaymentMethods,
+          order
         );
         setEnabledPaymentMethods(normalized);
-        setPaymentMethod((prev) =>
-          (normalized as readonly string[]).includes(prev)
-            ? prev
-            : normalized[0]
-        );
+        // Default to the admin's #1 ordered enabled payment method
+        setPaymentMethod(normalized[0]);
       } catch {
         // Keep defaults if network request fails transiently
       }
@@ -452,66 +453,73 @@ export default function CheckoutPage() {
                 </h2>
 
                 <div className="space-y-3">
-                  {[
-                    {
-                      id: "payments_lk" as const,
-                      icon: CreditCard,
-                      brandLogo: (
-                        <span className="inline-flex items-center gap-1.5 shrink-0">
-                          <VisaLogo />
-                          <MastercardLogo />
-                        </span>
-                      ),
-                      badge: "bg-emerald-700 text-white",
-                      badgeText: "3D Secure",
-                      title: "Card Payments (Visa / Mastercard)",
-                      desc: "Pay securely online with any Visa or Mastercard debit or credit card via 3D Secure checkout.",
-                    },
-                    {
-                      id: "mintpay" as const,
-                      icon: CalendarClock,
-                      brandLogo: <MintpayLogo size="md" variant="card" />,
-                      badge: "bg-[#031E36] text-white",
-                      badgeText: "0% Interest",
-                      title: `Mintpay: 3 × ${formatLKR(installments[0])}`,
-                      desc: "Split into 3 interest-free monthly installments using any Visa or Mastercard.",
-                    },
-                    {
-                      id: "koko" as const,
-                      icon: CalendarClock,
-                      brandLogo: <KokoLogo size="md" variant="card" />,
-                      badge: "bg-indigo-950 text-white",
-                      badgeText: "0% Interest",
-                      title: `Koko Pay: 3 × ${formatLKR(installments[0])}`,
-                      desc: "Pay 1/3 today and the rest over 60 days with zero interest via Koko.",
-                    },
-                    {
-                      id: "payhere" as const,
-                      icon: CreditCard,
-                      brandLogo: <PayHereLogo size="md" variant="card" />,
-                      badge: null,
-                      title: "PayHere Online Payment (Cards, LankaQR, FriMi, Genie)",
-                      desc: "Pay securely in LKR via Visa, Mastercard, Amex, Sampath Vishwa, Genie, FriMi, or eZ Cash.",
-                    },
-                    {
-                      id: "bank_transfer" as const,
-                      icon: Building2,
-                      brandLogo: null,
-                      badge: null,
-                      title: "Direct Bank Transfer (Hatton National Bank)",
-                      desc: "Transfer online via CEFTS/SLIPS to our HNB Kadawatha account and enter your reference number.",
-                    },
-                    {
-                      id: "cod" as const,
-                      icon: Banknote,
-                      brandLogo: null,
-                      badge: null,
-                      title: "Cash on Delivery (COD)",
-                      desc: "Pay in Sri Lankan Rupees when our courier hands over your parcel.",
-                    },
-                  ]
-                    .filter((opt) => enabledPaymentMethods.includes(opt.id))
-                    .map((opt) => (
+                  {(() => {
+                    const optionsById = {
+                      payments_lk: {
+                        id: "payments_lk" as const,
+                        icon: CreditCard,
+                        brandLogo: (
+                          <span className="inline-flex items-center gap-1.5 shrink-0">
+                            <VisaLogo />
+                            <MastercardLogo />
+                          </span>
+                        ),
+                        badge: "bg-emerald-700 text-white" as string | null,
+                        badgeText: "3D Secure" as string | undefined,
+                        title: "Card Payments (Visa / Mastercard)",
+                        desc: "Pay securely online with any Visa or Mastercard debit or credit card via 3D Secure checkout.",
+                      },
+                      mintpay: {
+                        id: "mintpay" as const,
+                        icon: CalendarClock,
+                        brandLogo: <MintpayLogo size="md" variant="card" />,
+                        badge: "bg-[#031E36] text-white" as string | null,
+                        badgeText: "0% Interest" as string | undefined,
+                        title: `Mintpay: 3 × ${formatLKR(installments[0])}`,
+                        desc: "Split into 3 interest-free monthly installments using any Visa or Mastercard.",
+                      },
+                      koko: {
+                        id: "koko" as const,
+                        icon: CalendarClock,
+                        brandLogo: <KokoLogo size="md" variant="card" />,
+                        badge: "bg-indigo-950 text-white" as string | null,
+                        badgeText: "0% Interest" as string | undefined,
+                        title: `Koko Pay: 3 × ${formatLKR(installments[0])}`,
+                        desc: "Pay 1/3 today and the rest over 60 days with zero interest via Koko.",
+                      },
+                      payhere: {
+                        id: "payhere" as const,
+                        icon: CreditCard,
+                        brandLogo: <PayHereLogo size="md" variant="card" />,
+                        badge: null as string | null,
+                        badgeText: undefined as string | undefined,
+                        title:
+                          "PayHere Online Payment (Cards, LankaQR, FriMi, Genie)",
+                        desc: "Pay securely in LKR via Visa, Mastercard, Amex, Sampath Vishwa, Genie, FriMi, or eZ Cash.",
+                      },
+                      bank_transfer: {
+                        id: "bank_transfer" as const,
+                        icon: Building2,
+                        brandLogo: null,
+                        badge: null as string | null,
+                        badgeText: undefined as string | undefined,
+                        title: "Direct Bank Transfer (Hatton National Bank)",
+                        desc: "Transfer online via CEFTS/SLIPS to our HNB Kadawatha account and enter your reference number.",
+                      },
+                      cod: {
+                        id: "cod" as const,
+                        icon: Banknote,
+                        brandLogo: null,
+                        badge: null as string | null,
+                        badgeText: undefined as string | undefined,
+                        title: "Cash on Delivery (COD)",
+                        desc: "Pay in Sri Lankan Rupees when our courier hands over your parcel.",
+                      },
+                    };
+                    return enabledPaymentMethods
+                      .map((methodId) => optionsById[methodId])
+                      .filter(Boolean)
+                      .map((opt) => (
                     <label
                       key={opt.id}
                       className={`flex items-start gap-3.5 p-4 rounded-2xl border cursor-pointer transition ${
@@ -548,7 +556,8 @@ export default function CheckoutPage() {
                         <p className="text-xs text-muted mt-0.5">{opt.desc}</p>
                       </div>
                     </label>
-                  ))}
+                    ));
+                  })()}
                 </div>
 
                 {paymentMethod === "payments_lk" && (

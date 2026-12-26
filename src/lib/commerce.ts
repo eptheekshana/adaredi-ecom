@@ -282,11 +282,41 @@ export const ALL_CHECKOUT_PAYMENT_METHODS: readonly CheckoutPaymentMethod[] = [
   "cod",
 ];
 
-export function normalizeEnabledPaymentMethods(
+export function normalizePaymentMethodOrder(
   raw: unknown
 ): CheckoutPaymentMethod[] {
+  const allowed = new Set<string>(ALL_CHECKOUT_PAYMENT_METHODS);
+  const ordered: CheckoutPaymentMethod[] = [];
+  const seen = new Set<CheckoutPaymentMethod>();
+
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const val = String(item);
+      if (allowed.has(val) && !seen.has(val as CheckoutPaymentMethod)) {
+        const method = val as CheckoutPaymentMethod;
+        seen.add(method);
+        ordered.push(method);
+      }
+    }
+  }
+
+  for (const method of ALL_CHECKOUT_PAYMENT_METHODS) {
+    if (!seen.has(method)) {
+      seen.add(method);
+      ordered.push(method);
+    }
+  }
+
+  return ordered;
+}
+
+export function normalizeEnabledPaymentMethods(
+  raw: unknown,
+  customOrder?: unknown
+): CheckoutPaymentMethod[] {
+  const order = normalizePaymentMethodOrder(customOrder ?? raw);
   if (!Array.isArray(raw)) {
-    return [...ALL_CHECKOUT_PAYMENT_METHODS];
+    return [...order];
   }
   const allowed = new Set<string>(ALL_CHECKOUT_PAYMENT_METHODS);
   const picked = new Set<CheckoutPaymentMethod>();
@@ -297,10 +327,9 @@ export function normalizeEnabledPaymentMethods(
     }
   }
   if (picked.size === 0) {
-    return [...ALL_CHECKOUT_PAYMENT_METHODS];
+    return [...order];
   }
-  // Return in canonical checkout display order
-  return ALL_CHECKOUT_PAYMENT_METHODS.filter((m) => picked.has(m));
+  return order.filter((m) => picked.has(m));
 }
 
 export function isBnplPayment(method: string): boolean {

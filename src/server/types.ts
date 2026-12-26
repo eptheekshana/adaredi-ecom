@@ -118,6 +118,7 @@ export type CheckoutPaymentMethod = Exclude<PaymentMethod, "card">;
 
 export interface StoreSettings {
   enabledPaymentMethods: CheckoutPaymentMethod[];
+  paymentMethodOrder: CheckoutPaymentMethod[];
 }
 
 export interface OrderItem {
